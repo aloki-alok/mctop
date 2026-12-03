@@ -11,6 +11,8 @@ schema fails the build instead of breaking an agent in production.
 
 Think `curl` and `k9s`, but for the Model Context Protocol.
 
+Looking for the memcached monitor? That is a different mctop. This one speaks MCP.
+
 ![mctop browsing a server, calling a tool, and showing the protocol trace](./docs/demo.gif)
 
 ## What it does
@@ -134,6 +136,17 @@ asserting the error status it observed. Headers passed with `-H` are written as
 `$NAME` environment references, so the file is safe to commit. Sharpen the
 recorded steps with `contains` assertions where it strengthens the contract.
 
+### In GitHub Actions
+
+Point `MCTOP_INSTALL_DIR` at a directory you can write, add it to `PATH`, and
+run the spec:
+
+```yaml
+    - run: curl -fsSL https://mctop.org/install | MCTOP_INSTALL_DIR="$HOME/.local/bin" sh
+    - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    - run: mctop test spec.yaml --report json
+```
+
 ## Examples
 
 The `examples/` directory has runnable specs and a small demo server you can
@@ -146,4 +159,6 @@ mctop ls http://localhost:8080/mcp
 
 ## License
 
-MIT, see [LICENSE](./LICENSE). Built by [Alok Ranjan](https://alokranjan.me/).
+MIT, see [LICENSE](./LICENSE). Built by [Alok Ranjan](https://alokranjan.me/),
+who also made [mcpify](https://github.com/aloki-alok/mcpify), which turns an
+OpenAPI spec into an MCP server you can point mctop at.
