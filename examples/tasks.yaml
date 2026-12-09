@@ -1,0 +1,21 @@
+# Agent tasks for the bundled demo server (examples/demoserver). Start it, then:
+#   OPENAI_API_KEY=... mctop eval examples/tasks.yaml --model openai:gpt-4.1-mini
+server:
+  url: "http://localhost:8080/mcp"
+runs: 5
+tasks:
+  - name: add
+    prompt: "What is 1234 + 4321? Use a tool to work it out."
+    expect:
+      tools: [add]
+      answer_contains: "5555"
+  - name: echo
+    prompt: "Echo the word 'tangerine' back to me using a tool."
+    expect:
+      tools: [echo]
+      answer_contains: "tangerine"
+  - name: add-then-echo
+    prompt: "Add 19 and 23 with a tool, then echo the sum back with the echo tool."
+    expect:
+      tools: [add, echo]
+      answer_contains: "42"
