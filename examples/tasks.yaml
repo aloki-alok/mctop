@@ -3,6 +3,9 @@
 server:
   url: "http://localhost:8080/mcp"
 runs: 5
+# USD per million tokens, per --model. Leave a model out and its cost shows as -.
+prices:
+  openai:gpt-4.1-mini: {input: 0.40, output: 1.60}
 tasks:
   - name: add
     prompt: "What is 1234 + 4321? Use a tool to work it out."

@@ -181,10 +181,10 @@ a small local model (Qwen2.5 0.5B on llama.cpp) gives:
 ```
 $ OPENAI_BASE_URL=http://localhost:8081/v1 mctop eval examples/tasks.yaml --model openai:qwen2.5-0.5b
 
-task           model                passed  rate  95% range
-add            openai:qwen2.5-0.5b  5/5     100%  57-100%
-echo           openai:qwen2.5-0.5b  5/5     100%  57-100%
-add-then-echo  openai:qwen2.5-0.5b  2/5      40%  12-77%
+task           model                passed  rate  95% range  tokens in/out  cost       time
+add            openai:qwen2.5-0.5b  5/5     100%  57-100%    632/53         $0.000084  4.4s
+echo           openai:qwen2.5-0.5b  5/5     100%  57-100%    604/37         $0.000075  3.2s
+add-then-echo  openai:qwen2.5-0.5b  1/5      20%  4-62%      633/47         $0.000082  4.3s
   FAIL  add-then-echo  openai:qwen2.5-0.5b run 1: gave up at step 2: answered without calling echo
         transcript: .mctop/eval/add-then-echo-openai_qwen2.5-0.5b-1.json
   ...
@@ -203,6 +203,9 @@ a real change from luck. More runs narrow it.
   llama.cpp, or another provider.
 - `anthropic:<model>` reads `ANTHROPIC_API_KEY`.
 - Pass `--model` more than once to compare models.
+- Tokens, cost and time are averages per run. Cost needs a `prices` entry
+  (USD per million tokens) for the model in the tasks file. The sample above
+  used `{input: 0.10, output: 0.40}` for illustration.
 - `--runs N` overrides the file. `--report json` prints every run with its
   transcript.
 

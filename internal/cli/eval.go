@@ -126,7 +126,7 @@ func Eval(args []string) int {
 		saved[i] = path
 	}
 
-	rep := eval.Summarize(runs)
+	rep := eval.Summarize(runs, suite.Prices)
 	if a.asJSON {
 		out, _ := json.MarshalIndent(rep, "", "  ")
 		fmt.Println(string(out))
@@ -139,9 +139,15 @@ func Eval(args []string) int {
 func printEval(rep eval.Report, saved map[int]string) {
 	s := ui.For(os.Stdout)
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "\ntask\tmodel\tpassed\trate\t95% range")
+	fmt.Fprintln(w, "\ntask\tmodel\tpassed\trate\t95% range\ttokens in/out\tcost\ttime")
 	for _, st := range rep.Stats {
-		fmt.Fprintf(w, "%s\t%s\t%d/%d\t%3.0f%%\t%.0f-%.0f%%\n", st.Task, st.Model, st.Passes, st.Runs, st.Rate*100, st.Low*100, st.High*100)
+		cost := "-"
+		if st.AvgCostUSD != nil {
+			cost = fmt.Sprintf("$%.6f", *st.AvgCostUSD)
+		}
+		fmt.Fprintf(w, "%s\t%s\t%d/%d\t%3.0f%%\t%.0f-%.0f%%\t%.0f/%.0f\t%s\t%.1fs\n",
+			st.Task, st.Model, st.Passes, st.Runs, st.Rate*100, st.Low*100, st.High*100,
+			st.AvgInputTokens, st.AvgOutputTokens, cost, st.AvgSeconds)
 	}
 	_ = w.Flush()
 

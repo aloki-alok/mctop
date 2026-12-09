@@ -135,7 +135,7 @@ func TestSummarizeGivesPassRateAndSpread(t *testing.T) {
 		{Task: "add", Model: "m"}, {Task: "add", Model: "m"},
 		{Task: "echo", Model: "m", Pass: true},
 	}
-	rep := Summarize(runs)
+	rep := Summarize(runs, nil)
 	if len(rep.Stats) != 2 {
 		t.Fatalf("stats = %+v, want one per task", rep.Stats)
 	}
@@ -157,5 +157,25 @@ func TestToolDefsMakeNamesAPISafeAndUnique(t *testing.T) {
 	}
 	if toMCP["fs_read"] != "fs.read" || toMCP["fs_read_2"] != "fs/read" || toMCP[got[2]] != long {
 		t.Fatalf("mapping back = %v", toMCP)
+	}
+}
+
+func TestSummarizeAveragesTokensCostAndTime(t *testing.T) {
+	prices := map[string]Price{"m": {Input: 1, Output: 4}}
+	runs := []Run{
+		{Task: "add", Model: "m", Pass: true, Usage: Usage{InputTokens: 1000, OutputTokens: 100}, Duration: 2 * time.Second},
+		{Task: "add", Model: "m", Usage: Usage{InputTokens: 3000, OutputTokens: 300}, Duration: 4 * time.Second},
+		{Task: "add", Model: "unpriced", Pass: true, Usage: Usage{InputTokens: 10}, Duration: time.Second},
+	}
+	rep := Summarize(runs, prices)
+	m := rep.Stats[0]
+	if m.AvgInputTokens != 2000 || m.AvgOutputTokens != 200 || m.AvgSeconds != 3 {
+		t.Fatalf("averages = %+v", m)
+	}
+	if m.AvgCostUSD == nil || math.Abs(*m.AvgCostUSD-0.0028) > 1e-9 {
+		t.Fatalf("cost = %v, want 0.0028 (2000 in at $1/M + 200 out at $4/M)", m.AvgCostUSD)
+	}
+	if rep.Stats[1].AvgCostUSD != nil {
+		t.Fatalf("unpriced model cost = %v, want unknown", *rep.Stats[1].AvgCostUSD)
 	}
 }

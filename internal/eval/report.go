@@ -10,14 +10,26 @@ type Stat struct {
 	Rate   float64 `json:"pass_rate"`
 	Low    float64 `json:"pass_rate_low"`
 	High   float64 `json:"pass_rate_high"`
+
+	AvgInputTokens  float64  `json:"avg_input_tokens"`
+	AvgOutputTokens float64  `json:"avg_output_tokens"`
+	AvgSeconds      float64  `json:"avg_seconds"`
+	AvgCostUSD      *float64 `json:"avg_cost_usd,omitempty"`
 }
+
+type Price struct {
+	Input  float64 `yaml:"input" json:"input"`
+	Output float64 `yaml:"output" json:"output"`
+}
+
+const tokensPerPriceUnit = 1_000_000
 
 type Report struct {
 	Stats []Stat `json:"stats"`
 	Runs  []Run  `json:"runs"`
 }
 
-func Summarize(runs []Run) Report {
+func Summarize(runs []Run, prices map[string]Price) Report {
 	type key struct{ task, model string }
 	index := map[key]int{}
 	var stats []Stat
@@ -30,6 +42,9 @@ func Summarize(runs []Run) Report {
 			stats = append(stats, Stat{Task: r.Task, Model: r.Model})
 		}
 		stats[i].Runs++
+		stats[i].AvgInputTokens += float64(r.Usage.InputTokens)
+		stats[i].AvgOutputTokens += float64(r.Usage.OutputTokens)
+		stats[i].AvgSeconds += r.Duration.Seconds()
 		if r.Pass {
 			stats[i].Passes++
 		}
@@ -38,6 +53,14 @@ func Summarize(runs []Run) Report {
 		s := &stats[i]
 		s.Rate = float64(s.Passes) / float64(s.Runs)
 		s.Low, s.High = wilson(s.Passes, s.Runs)
+		n := float64(s.Runs)
+		s.AvgInputTokens /= n
+		s.AvgOutputTokens /= n
+		s.AvgSeconds /= n
+		if p, ok := prices[s.Model]; ok {
+			cost := (s.AvgInputTokens*p.Input + s.AvgOutputTokens*p.Output) / tokensPerPriceUnit
+			s.AvgCostUSD = &cost
+		}
 	}
 	return Report{Stats: stats, Runs: runs}
 }
