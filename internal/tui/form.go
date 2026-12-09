@@ -18,29 +18,23 @@ import (
 
 const callTimeout = 60 * time.Second
 
-// formInput pairs a tool argument with its text field.
 type formInput struct {
 	arg   Arg
 	input textinput.Model
 }
 
-// callResultMsg carries the outcome of a tool call back into Update.
 type callResultMsg struct {
 	output  string
 	err     error
 	elapsed string
-	doc     bool // a resource or prompt body, rendered as markdown rather than laid out as data
+	doc     bool
 }
 
-// openForm switches to the argument form for a tool, building one text field per
-// argument and focusing the first.
 func (m model) openForm(tool *sdk.Tool) model {
 	m.formTool, m.formPrompt = tool, nil
 	return m.openArgsForm(toolArgs(tool))
 }
 
-// openPromptForm is the same form over a prompt's arguments; only called when
-// the prompt declares at least one.
 func (m model) openPromptForm(p *sdk.Prompt) model {
 	m.formTool, m.formPrompt = nil, p
 	return m.openArgsForm(promptArgs(p))
@@ -65,7 +59,6 @@ func (m model) openArgsForm(args []Arg) model {
 	return m
 }
 
-// formName is what the active form runs: the tool's or the prompt's name.
 func (m model) formName() string {
 	if m.formPrompt != nil {
 		return m.formPrompt.Name
@@ -101,7 +94,6 @@ func (m model) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.refocus(m.focus - 1)
 			return m, nil
 		}
-		// A keystroke that edits the focused field clears a stale message.
 		m.formMsg = ""
 	}
 	if len(m.inputs) > 0 {
@@ -124,7 +116,6 @@ func (m model) firstMissingRequired() (int, bool) {
 	return 0, false
 }
 
-// refocus moves the focused field, wrapping around the list.
 func (m *model) refocus(to int) {
 	if len(m.inputs) == 0 {
 		return
@@ -190,9 +181,6 @@ func (m model) getPrompt(name string, args map[string]string) tea.Cmd {
 	}
 }
 
-// collectArgs reads the filled fields into call arguments, skipping blanks and
-// parsing each value as JSON so numbers and booleans are typed, falling back to
-// a string.
 func collectArgs(inputs []formInput) map[string]any {
 	args := make(map[string]any)
 	for _, fi := range inputs {
@@ -227,11 +215,8 @@ func (m model) updateResult(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if !ok {
 		return m, nil
 	}
-	// A table result with no row expanded yet: the up/down family selects a row
-	// instead of scrolling, and enter opens the selected row's detail view.
 	listNav := m.rows != nil && !m.jsonView && !m.rowOpen
 
-	// Vim motions for scrolling and going back, live only when vim mode is on.
 	if m.vim {
 		switch key.String() {
 		case "j":
@@ -354,7 +339,6 @@ func (m model) updateResult(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// moveRow and setRow change the highlighted record and keep it on screen.
 func (m *model) moveRow(delta int) { m.setRow(m.rowCursor + delta) }
 
 func (m *model) setRow(i int) {
@@ -363,8 +347,6 @@ func (m *model) setRow(i int) {
 	m.ensureRowVisible()
 }
 
-// expandRow opens the selected record's full, untruncated detail view; collapseRow
-// returns to the table with the cursor preserved.
 func (m *model) expandRow() {
 	m.rowOpen = true
 	m.vp.SetContent(m.resultBody())
@@ -384,13 +366,10 @@ func (m *model) rowPage() int {
 	return 1
 }
 
-// rowsTopOffset is the line the first record sits on: any envelope summary, then
-// the table's header and divider (a table result carries no error prefix).
 func (m model) rowsTopOffset() int {
 	return strings.Count(m.rowPrefix(m.vp.Width-2), "\n") + 2
 }
 
-// ensureRowVisible scrolls the viewport so the highlighted row stays in view.
 func (m *model) ensureRowVisible() {
 	if m.vp.Height < 1 {
 		return
@@ -445,8 +424,8 @@ func (m model) formBody() string {
 }
 
 const (
-	maxPrettyBytes = 256 * 1024 // above this, skip the structured layout and show raw
-	maxResultLines = 5000       // hard cap so a huge result cannot choke the screen
+	maxPrettyBytes = 256 * 1024
+	maxResultLines = 5000
 )
 
 func (m model) resultBody() string {
@@ -463,9 +442,6 @@ func (m model) resultBody() string {
 	return m.fitResult(b.String())
 }
 
-// renderOutput is the result payload as shown: the insight view by default, the
-// colored indented JSON when the JSON view is toggled, and plain wrapped text for
-// non-JSON output or payloads too large to lay out cheaply.
 func (m model) renderOutput() string {
 	w := m.vp.Width - 2
 	if len(m.output) > maxPrettyBytes {
@@ -473,8 +449,6 @@ func (m model) renderOutput() string {
 	}
 	v, err := decodeOrdered(m.output)
 	if err != nil {
-		// Not JSON: a resource or prompt body renders as markdown (toggle to the
-		// raw source with t); any other plain text just wraps.
 		if m.doc && !m.jsonView {
 			return renderMarkdown(m.output, w-2)
 		}
@@ -497,9 +471,6 @@ func (m model) renderOutput() string {
 	return humanValue(v, w, 0)
 }
 
-// rowPrefix is what precedes the record table in the list view: for an envelope
-// result, the wrapping object's other fields as a summary, then the table's
-// titled heading. It is empty for a bare array.
 func (m model) rowPrefix(w int) string {
 	if m.rowEnvelope == nil {
 		return ""
@@ -514,9 +485,6 @@ func (m model) rowPrefix(w int) string {
 	return b.String()
 }
 
-// fitResult is the safety net that keeps a result from breaking the terminal: it
-// truncates every line to the pane width (ANSI-aware, so colors stay intact) and
-// caps the total line count, pointing at raw and copy for the remainder.
 func (m model) fitResult(s string) string {
 	w := m.vp.Width
 	if w < 1 {
@@ -561,8 +529,6 @@ func wrapPlain(s string, w int) string {
 	return strings.Join(out, "\n")
 }
 
-// outputIsJSON reports whether the result can be pretty-printed, which gates the
-// raw/pretty toggle.
 func (m model) outputIsJSON() bool {
 	return m.output != "" && json.Valid([]byte(m.output))
 }

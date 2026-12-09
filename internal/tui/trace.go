@@ -10,9 +10,6 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-// traceBody renders the recorded protocol frames for the trace overlay: each
-// frame is a labelled line (direction, method or kind, time) above its
-// pretty-printed JSON, so a session reads top to bottom like a network log.
 func (m model) traceBody() string {
 	frames := m.client.Trace()
 	if len(frames) == 0 {
@@ -33,8 +30,6 @@ func (m model) traceBody() string {
 	return lipgloss.NewStyle().Padding(1, 3).Render(strings.TrimRight(b.String(), "\n"))
 }
 
-// traceLine is the one-line header above a frame's JSON: a colored direction
-// arrow, the method or kind, and the time it crossed.
 func traceLine(f mcpclient.Frame) string {
 	arrow, label, style := "→", "sent", accent
 	switch f.Dir {
@@ -50,8 +45,6 @@ func traceLine(f mcpclient.Frame) string {
 	return head + dim.Render("  "+f.At.Format("15:04:05.000"))
 }
 
-// frameSummary pulls a short tag out of a JSON-RPC frame: the method for a
-// request or notification, or a reply's shape when there is no method.
 func frameSummary(data string) string {
 	var msg struct {
 		Method string          `json:"method"`
@@ -72,8 +65,6 @@ func frameSummary(data string) string {
 	return ""
 }
 
-// viewTrace draws the trace overlay: the recorded frames in a scrollable
-// viewport, framed by the standard header and footer.
 func (m model) viewTrace() string {
 	right := dim.Render(fmt.Sprintf("%d frames", len(m.client.Trace())))
 	if m.traceVP.TotalLineCount() > m.traceVP.Height {

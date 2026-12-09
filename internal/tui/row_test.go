@@ -41,7 +41,7 @@ func TestTableMarksSelectedRow(t *testing.T) {
 	if !ok {
 		t.Fatal("should render")
 	}
-	lines := strings.Split(stripANSI(got), "\n") // header, divider, row0, row1
+	lines := strings.Split(stripANSI(got), "\n")
 	if strings.Contains(lines[2], "▌") {
 		t.Fatalf("row 0 should not be marked:\n%s", got)
 	}
@@ -164,7 +164,7 @@ func TestPickColumnsKeepsDeclaredOrder(t *testing.T) {
 }
 
 func TestRowNavigationMovesSelectsAndExpands(t *testing.T) {
-	m := tableModel() // three rows, vim on
+	m := tableModel()
 	m, _ = send(m, key("down"))
 	if m.rowCursor != 1 {
 		t.Fatalf("down: want row 1, got %d", m.rowCursor)
@@ -196,15 +196,15 @@ func TestRowNavigationMovesSelectsAndExpands(t *testing.T) {
 
 func TestExpandedRowKeysScrollNotSelect(t *testing.T) {
 	m := tableModel()
-	m, _ = send(m, enterKey) // expand row 0
-	m, _ = send(m, key("j")) // should scroll the detail, not move the row cursor
+	m, _ = send(m, enterKey)
+	m, _ = send(m, key("j"))
 	if m.rowCursor != 0 {
 		t.Fatalf("j in an expanded row should not move the row cursor, got %d", m.rowCursor)
 	}
 }
 
 func TestRowDetailShowsFullValue(t *testing.T) {
-	note := strings.Repeat("ab", 80) // 160 chars, far over the table cell cap
+	note := strings.Repeat("ab", 80)
 	m := model{screen: result, width: 80, height: 24, spin: newSpinner(), vim: true}
 	m.vp = viewport.New(80, 10)
 	m.output = `[{"name":"alpha","note":"` + note + `"}]`

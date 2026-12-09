@@ -39,7 +39,7 @@ func TestCursorMovesAndClamps(t *testing.T) {
 	if m.cursor != 1 {
 		t.Fatalf("down: want cursor 1, got %d", m.cursor)
 	}
-	m, _ = send(m, key("down")) // already at last of two tools
+	m, _ = send(m, key("down"))
 	if m.cursor != 1 {
 		t.Fatalf("down clamp: want cursor 1, got %d", m.cursor)
 	}
@@ -50,7 +50,7 @@ func TestCursorMovesAndClamps(t *testing.T) {
 }
 
 func TestJumpTopBottom(t *testing.T) {
-	m := testModel() // two tools
+	m := testModel()
 	m, _ = send(m, key("G"))
 	if m.cursor != 1 {
 		t.Fatalf("G should jump to last item, got %d", m.cursor)
@@ -204,7 +204,7 @@ func TestLargePayloadSkipsStructuredLayout(t *testing.T) {
 }
 
 func TestSearchFilters(t *testing.T) {
-	m := testModel() // tools: alpha, beta
+	m := testModel()
 	m, _ = send(m, key("/"))
 	if !m.searching {
 		t.Fatal("/ should start searching")

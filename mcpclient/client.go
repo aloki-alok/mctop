@@ -51,9 +51,6 @@ func Connect(ctx context.Context, target string, opts Options) (*Client, error) 
 	return &Client{sess: sess, rec: rec}, nil
 }
 
-// transportFor picks the transport for a target: an http(s):// URL gets
-// streamable HTTP, or legacy HTTP+SSE when opts.SSE is set, both carrying any
-// fixed headers; anything else is spawned over stdio.
 func transportFor(target string, opts Options) (sdk.Transport, error) {
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
 		var httpClient *http.Client
@@ -75,8 +72,6 @@ func transportFor(target string, opts Options) (sdk.Transport, error) {
 // Trace returns the JSON-RPC frames recorded so far, oldest first.
 func (c *Client) Trace() []Frame { return c.rec.snapshot() }
 
-// headerRoundTripper adds fixed headers to every request before delegating to
-// the default transport.
 type headerRoundTripper struct {
 	headers map[string]string
 }
@@ -205,16 +200,13 @@ func RenderResult(res *sdk.CallToolResult) string {
 	return text
 }
 
-// unwrapJSON strips a surrounding markdown code fence so a JSON payload a server
-// wrapped for display can still be parsed. It leaves unfenced text untouched
-// beyond trimming surrounding whitespace.
 func unwrapJSON(s string) string {
 	t := strings.TrimSpace(s)
 	if !strings.HasPrefix(t, "```") {
 		return t
 	}
 	if nl := strings.IndexByte(t, '\n'); nl >= 0 {
-		t = t[nl+1:] // drop the opening ``` or ```json line
+		t = t[nl+1:]
 	}
 	t = strings.TrimSpace(t)
 	t = strings.TrimSuffix(t, "```")

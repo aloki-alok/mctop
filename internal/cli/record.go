@@ -5,11 +5,8 @@ import (
 	"os"
 )
 
-// defaultRecordPath is where a recording lands when -o is not given.
 const defaultRecordPath = "mctop.spec.yaml"
 
-// Record opens the TUI against a target and captures the session's tool calls
-// into a spec file for mctop test.
 func Record(args []string) int {
 	path := defaultRecordPath
 	var rest []string

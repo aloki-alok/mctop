@@ -1,7 +1,3 @@
-// Package oauth gives mctop a login flow for OAuth-protected MCP servers:
-// discover the server's authorization server, register a client, run the
-// authorization-code flow with PKCE in the browser, and cache the resulting
-// token so later commands authenticate without logging in again.
 package oauth
 
 import (
@@ -14,8 +10,6 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// Creds is everything needed to use and refresh a token for one server, cached
-// on disk between invocations.
 type Creds struct {
 	ClientID string        `json:"client_id"`
 	AuthURL  string        `json:"auth_url"`
@@ -43,7 +37,6 @@ func storePath(host string) (string, error) {
 	return filepath.Join(dir, "mctop", "oauth", host+".json"), nil
 }
 
-// Load returns cached credentials for a server, or (nil, nil) when none exist.
 func Load(server string) (*Creds, error) {
 	host, err := hostKey(server)
 	if err != nil {
@@ -67,8 +60,6 @@ func Load(server string) (*Creds, error) {
 	return &c, nil
 }
 
-// Save writes credentials for a server with owner-only permissions, since the
-// file holds a bearer token.
 func Save(server string, c *Creds) error {
 	host, err := hostKey(server)
 	if err != nil {
@@ -88,7 +79,6 @@ func Save(server string, c *Creds) error {
 	return os.WriteFile(path, data, 0o600)
 }
 
-// Delete removes cached credentials for a server, succeeding when none exist.
 func Delete(server string) error {
 	host, err := hostKey(server)
 	if err != nil {

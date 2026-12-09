@@ -9,16 +9,12 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-// Result is the outcome of one checked invariant.
 type Result struct {
 	Name   string `json:"name"`
 	Pass   bool   `json:"pass"`
 	Detail string `json:"detail"`
 }
 
-// Run evaluates a spec against a connected client and returns one Result per
-// checked invariant, in order. It never returns early: a failure is recorded,
-// not thrown, so the report covers the whole contract.
 func Run(ctx context.Context, c *mcpclient.Client, s *Spec) []Result {
 	var results []Result
 	results = append(results, checkTools(ctx, c, s.Expect.Tools)...)

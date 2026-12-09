@@ -1,9 +1,3 @@
-// Command demoserver is a tiny MCP server over streamable HTTP, used to exercise
-// mctop's http transport and as a public endpoint to point mctop at:
-//
-//	mctop ls http://localhost:8080/mcp
-//
-// It listens on $PORT (default 8080) and serves the MCP endpoint at /mcp.
 package main
 
 import (
@@ -63,8 +57,6 @@ func newServer() *sdk.Server {
 	return s
 }
 
-// requireToken guards next with a bearer token when one is configured; an empty
-// token leaves the endpoint open so the server runs unauthenticated by default.
 func requireToken(token string, next http.Handler) http.Handler {
 	if token == "" {
 		return next

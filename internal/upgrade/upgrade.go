@@ -1,6 +1,3 @@
-// Package upgrade replaces the running mctop binary with the latest GitHub
-// release: it finds the matching asset, verifies its checksum, and swaps the
-// executable in place.
 package upgrade
 
 import (
@@ -31,9 +28,6 @@ type release struct {
 	} `json:"assets"`
 }
 
-// Run updates the binary to the latest release. current is this build's version.
-// It returns the latest tag and whether an update was applied; updated is false
-// when already current.
 func Run(ctx context.Context, current string) (tag string, updated bool, err error) {
 	if runtime.GOOS == "windows" {
 		return "", false, fmt.Errorf("self-update is not supported on windows; reinstall from the releases page")
@@ -127,8 +121,6 @@ func get(ctx context.Context, url, accept string) (*http.Response, error) {
 	return http.DefaultClient.Do(req)
 }
 
-// verify confirms the tarball's sha256 matches the entry for archive in the
-// release checksums, so a tampered or truncated download is never installed.
 func verify(ctx context.Context, sumsURL, archive string, tarball []byte) error {
 	sums, err := download(ctx, sumsURL)
 	if err != nil {

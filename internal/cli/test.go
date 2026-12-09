@@ -11,8 +11,6 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-// Test runs a contract spec against its server and exits 0 when every check
-// passes, 1 when any fails, so it can gate CI.
 func Test(args []string) int {
 	path, asJSON, err := parseTestArgs(args)
 	if err != nil {

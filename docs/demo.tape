@@ -1,4 +1,3 @@
-# Regenerates docs/demo.gif with charm vhs (https://github.com/charmbracelet/vhs).
 #
 #   go build -o /tmp/mctop .
 #   go run ./examples/demoserver &        # serves :8080

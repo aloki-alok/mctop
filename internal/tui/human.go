@@ -12,14 +12,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// timeNow is overridable in tests so relative dates are deterministic.
 var timeNow = time.Now
 
 var urlStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("114")).Underline(true)
 
-// humanValue renders a decoded result for people rather than developers: objects
-// become labelled fields and sections, arrays of objects become tables, and
-// values are formatted by what they are (dates, yes/no, status, links, lists).
 func humanValue(v any, width, depth int) string {
 	switch x := v.(type) {
 	case *object:
@@ -31,10 +27,9 @@ func humanValue(v any, width, depth int) string {
 	}
 }
 
-// field is one short label/value pair in the aligned block.
 type field struct {
 	label string
-	value string // already styled
+	value string
 }
 
 func humanObject(o *object, width, depth int) string {
@@ -42,7 +37,7 @@ func humanObject(o *object, width, depth int) string {
 	type section struct {
 		key  string
 		v    any
-		text string // set when the section is a long string
+		text string
 	}
 	var sections []section
 	for _, k := range o.keys {
@@ -107,8 +102,6 @@ func humanArray(arr []any, width, depth int) string {
 	return strings.Join(lines, "\n")
 }
 
-// renderFields lays short label/value pairs out, flowing them into multiple
-// columns when the values are short enough that the width has room to spare.
 func renderFields(fields []field, width int) string {
 	labelW := 0
 	for _, f := range fields {
@@ -161,7 +154,6 @@ func renderFields(fields []field, width int) string {
 	return strings.Join(lines, "\n")
 }
 
-// formatField renders a single scalar by what it represents.
 func formatField(key string, v any) string {
 	switch x := v.(type) {
 	case nil:
@@ -208,8 +200,6 @@ func isString(v any) bool {
 	return ok
 }
 
-// humanLabel turns a field key into a sentence-case label: snake_case, kebab,
-// and camelCase all split into words, with a few acronyms kept uppercase.
 func humanLabel(key string) string {
 	spaced := strings.NewReplacer("_", " ", "-", " ").Replace(key)
 	var words []string
@@ -274,7 +264,7 @@ func isStatusKey(key string) bool {
 }
 
 func formatStatus(v string) string {
-	style := jNum // amber default for pending/unknown
+	style := jNum
 	switch strings.ToLower(v) {
 	case "active", "ok", "success", "succeeded", "healthy", "up", "enabled", "running", "online", "ready", "pass", "passed":
 		style = green
@@ -284,7 +274,6 @@ func formatStatus(v string) string {
 	return style.Render("● " + v)
 }
 
-// parseTime recognizes the common machine date formats so they can be humanized.
 func parseTime(s string) (time.Time, bool) {
 	for _, layout := range []string{
 		time.RFC3339Nano, time.RFC3339,
@@ -336,8 +325,6 @@ func relativeTime(now, t time.Time) string {
 	return s + " ago"
 }
 
-// humanNumber groups integer thousands for readability and leaves floats and
-// exponents untouched.
 func humanNumber(n json.Number) string {
 	s := n.String()
 	if strings.ContainsAny(s, ".eE") {

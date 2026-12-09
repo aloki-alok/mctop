@@ -55,8 +55,6 @@ func TestRecorderCapturesErrorStatus(t *testing.T) {
 	}
 }
 
-// The written file must parse back through the strict loader, so a recording
-// is a valid contract as-is.
 func TestRecorderWriteRoundTrips(t *testing.T) {
 	r := NewRecorder("https://mcp.example.com/mcp", map[string]string{"Authorization": "Bearer s"}, true)
 	r.Record("echo", map[string]any{"text": "hi"}, false)

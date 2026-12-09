@@ -77,7 +77,6 @@ func TestRelativeTime(t *testing.T) {
 }
 
 func TestHumanValueRoutes(t *testing.T) {
-	// flat object: humanized labels and formatted values, no JSON braces
 	obj := stripANSI(humanValue(decodeMust(`{"created_at":"2026-01-15","enabled":true}`), 80, 0))
 	if !strings.Contains(obj, "Created at") || !strings.Contains(obj, "yes") {
 		t.Fatalf("flat object not humanized:\n%s", obj)
@@ -86,13 +85,11 @@ func TestHumanValueRoutes(t *testing.T) {
 		t.Fatalf("should not show raw JSON:\n%s", obj)
 	}
 
-	// nested object becomes a titled, indented section
 	nested := stripANSI(humanValue(decodeMust(`{"config":{"model":"gpt-5"}}`), 80, 0))
 	if !strings.Contains(nested, "Config") || !strings.Contains(nested, "  Model") {
 		t.Fatalf("nested object not sectioned:\n%s", nested)
 	}
 
-	// array of scalars becomes a bullet list
 	bullets := stripANSI(humanValue(decodeMust(`["a","b","c"]`), 80, 0))
 	if strings.Count(bullets, "•") != 3 {
 		t.Fatalf("array not bulleted:\n%s", bullets)

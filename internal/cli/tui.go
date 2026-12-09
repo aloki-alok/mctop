@@ -15,14 +15,10 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-// TUI connects to a target and opens the interactive browser. It is what a bare
-// "mctop <target>" runs.
 func TUI(args []string) int {
 	return runTUI(args, "")
 }
 
-// runTUI opens the interactive browser, recording the session's tool calls into
-// a spec at recordPath when one is given.
 func runTUI(args []string, recordPath string) int {
 	opts, rest, err := extractConn(args)
 	if err != nil {

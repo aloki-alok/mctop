@@ -10,7 +10,6 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-// LS connects to the target and prints its tools, resources, and prompts.
 func LS(args []string) int {
 	opts, rest, err := extractConn(args)
 	if err != nil {
@@ -90,7 +89,6 @@ func printSection(s ui.Style, label string, rows [][2]string) {
 	}
 }
 
-// firstLine keeps listings to one row per item even when descriptions wrap.
 func firstLine(s string) string {
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
 		return s[:i]

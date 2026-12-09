@@ -13,10 +13,6 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// Login runs the full OAuth authorization-code flow for an MCP server and
-// returns credentials ready to cache: it discovers the authorization server,
-// registers a client dynamically, opens the browser for the user to approve,
-// and exchanges the returned code for a token using PKCE.
 func Login(ctx context.Context, server string) (*Creds, error) {
 	origin, err := originOf(server)
 	if err != nil {
@@ -40,8 +36,6 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 		return nil, fmt.Errorf("authorization server does not support dynamic client registration")
 	}
 
-	// Bind the callback listener first so the redirect URI is known before
-	// registration, which must record that exact URI.
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("open callback listener: %w", err)
@@ -98,8 +92,6 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 	}, nil
 }
 
-// AccessToken returns a valid access token, refreshing it when expired, and
-// reports whether the token changed so the caller can persist the new one.
 func (c *Creds) AccessToken(ctx context.Context) (token string, changed bool, err error) {
 	conf := &oauth2.Config{
 		ClientID: c.ClientID,

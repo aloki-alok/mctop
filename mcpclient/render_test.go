@@ -21,19 +21,16 @@ func TestRenderResourceTextAndBlob(t *testing.T) {
 }
 
 func TestRenderResultPrefersStructure(t *testing.T) {
-	// a plain JSON text block passes through unchanged
 	jsonText := `{"records":[{"id":1}]}`
 	if got := RenderResult(&sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: jsonText}}}); got != jsonText {
 		t.Errorf("json text block = %q, want %q", got, jsonText)
 	}
 
-	// JSON wrapped in a markdown fence is unwrapped so it can be parsed
 	fenced := "```json\n{\"a\":1}\n```"
 	if got := RenderResult(&sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: fenced}}}); got != `{"a":1}` {
 		t.Errorf("fenced json = %q, want %q", got, `{"a":1}`)
 	}
 
-	// non-JSON text falls back to the structured payload when the server set one
 	res := &sdk.CallToolResult{
 		Content:           []sdk.Content{&sdk.TextContent{Text: "Here are your results."}},
 		StructuredContent: map[string]any{"total": 2},
@@ -42,7 +39,6 @@ func TestRenderResultPrefersStructure(t *testing.T) {
 		t.Errorf("structured fallback = %q, want %q", got, `{"total":2}`)
 	}
 
-	// plain prose with no structured payload stays as text
 	prose := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "all good"}}}
 	if got := RenderResult(prose); got != "all good" {
 		t.Errorf("prose = %q, want %q", got, "all good")

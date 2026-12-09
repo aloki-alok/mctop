@@ -1,15 +1,9 @@
-// Package ui holds mctop's terminal styling: ANSI colors that switch off when
-// output is not a terminal, plus the wordmark. Keeping it here means the data
-// commands print plainly into pipes and CI while interactive use stays legible.
 package ui
 
 import "os"
 
-// Style carries whether ANSI styling is on for a given writer.
 type Style struct{ on bool }
 
-// For returns the Style appropriate for f: styling is off when f is not a
-// terminal, when NO_COLOR is set, or for dumb terminals.
 func For(f *os.File) Style {
 	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
 		return Style{}
@@ -42,5 +36,4 @@ const art = "" +
 	"/_/ /_/ /_/\\___/\\__/\\____/ .___/ \n" +
 	"                        /_/      "
 
-// Banner returns the mctop wordmark, accent-colored when styling is on.
 func (s Style) Banner() string { return s.Accent(art) }

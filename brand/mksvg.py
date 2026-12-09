@@ -67,7 +67,7 @@ def icon(bg, iris, m, fname):
 
 w, h = wordmark(IRIS_L, TXT_L, "wordmark-light.svg")
 wordmark(IRIS_D, TXT_D, "wordmark-dark.svg")
-icon(BASE_D, IRIS_D, TXT_D, "icon.svg")          # app/avatar tile, works on any bg
-icon(None, IRIS_L, TXT_L, "icon-mark-light.svg") # bare mark, light
-icon(None, IRIS_D, TXT_D, "icon-mark-dark.svg")  # bare mark, dark
+icon(BASE_D, IRIS_D, TXT_D, "icon.svg")
+icon(None, IRIS_L, TXT_L, "icon-mark-light.svg")
+icon(None, IRIS_D, TXT_D, "icon-mark-dark.svg")
 print(f"wordmark {w:.0f}x{h:.0f}; icons built")

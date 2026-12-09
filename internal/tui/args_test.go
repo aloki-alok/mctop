@@ -10,7 +10,7 @@ import (
 func TestEnterWithEmptyRequiredFieldBlocksSubmit(t *testing.T) {
 	m := model{tools: []*sdk.Tool{toolWithArgs()}, width: 80}
 	opened, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = opened.(model) // form is open, timezone (required) is empty
+	m = opened.(model)
 
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	got := next.(model)
@@ -66,7 +66,7 @@ func TestSearchMatchesDescription(t *testing.T) {
 		{Name: "alpha", Description: "convert between timezones"},
 		{Name: "beta", Description: "fetch a url"},
 	}}
-	m.query = "between" // appears only in alpha's description
+	m.query = "between"
 	vis := m.visibleItems()
 	if len(vis) != 1 || vis[0] != 0 {
 		t.Fatalf("want only alpha to match by description, got %v", vis)
