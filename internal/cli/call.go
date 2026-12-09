@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mctop-org/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/internal/mcp"
 )
 
 // Call invokes one tool and prints its result. Arguments are given as key=value

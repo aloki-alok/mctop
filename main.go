@@ -8,8 +8,8 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/mctop-org/mctop/internal/cli"
-	"github.com/mctop-org/mctop/internal/ui"
+	"github.com/aloki-alok/mctop/internal/cli"
+	"github.com/aloki-alok/mctop/internal/ui"
 )
 
 // version is overridden at release time via -ldflags.

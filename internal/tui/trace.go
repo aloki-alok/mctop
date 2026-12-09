@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/mctop-org/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/internal/mcp"
 )
 
 // traceBody renders the recorded protocol frames for the trace overlay: each
