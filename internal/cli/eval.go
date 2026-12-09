@@ -13,21 +13,24 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--report json]"
+const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--transcripts DIR] [--report json]"
+
+const defaultTranscriptDir = ".mctop/eval"
 
 type evalArgs struct {
-	path   string
-	models []string
-	runs   int
-	asJSON bool
+	path        string
+	models      []string
+	runs        int
+	asJSON      bool
+	transcripts string
 }
 
 func parseEvalArgs(args []string) (evalArgs, error) {
-	var a evalArgs
+	a := evalArgs{transcripts: defaultTranscriptDir}
 	for i := 0; i < len(args); i++ {
 		flag := args[i]
 		switch flag {
-		case "--model", "-m", "--runs", "--report":
+		case "--model", "-m", "--runs", "--report", "--transcripts":
 			if i+1 >= len(args) {
 				return a, fmt.Errorf("%s needs a value", flag)
 			}
@@ -42,6 +45,8 @@ func parseEvalArgs(args []string) (evalArgs, error) {
 					return a, fmt.Errorf("--runs must be a positive number")
 				}
 				a.runs = n
+			case "--transcripts":
+				a.transcripts = val
 			case "--report":
 				if val != "json" {
 					return a, fmt.Errorf("--report only supports json")
@@ -108,17 +113,30 @@ func Eval(args []string) int {
 		}
 	}
 
+	saved := map[int]string{}
+	for i, r := range runs {
+		if r.Pass {
+			continue
+		}
+		path, err := eval.SaveTranscript(a.transcripts, r)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "mctop: save transcript:", err)
+			continue
+		}
+		saved[i] = path
+	}
+
 	rep := eval.Summarize(runs)
 	if a.asJSON {
 		out, _ := json.MarshalIndent(rep, "", "  ")
 		fmt.Println(string(out))
 		return 0
 	}
-	printEval(rep)
+	printEval(rep, saved)
 	return 0
 }
 
-func printEval(rep eval.Report) {
+func printEval(rep eval.Report, saved map[int]string) {
 	s := ui.For(os.Stdout)
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "\ntask\tmodel\tpassed\trate\t95% range")
@@ -127,9 +145,14 @@ func printEval(rep eval.Report) {
 	}
 	_ = w.Flush()
 
-	for _, r := range rep.Runs {
-		if !r.Pass {
-			fmt.Printf("  %s  %s  %s run %d: %s\n", s.Red("FAIL"), r.Task, r.Model, r.Index+1, s.Dim(r.Reason))
+	for i, r := range rep.Runs {
+		if r.Pass {
+			continue
+		}
+		f := r.Failure
+		fmt.Printf("  %s  %s  %s run %d: %s at step %d: %s\n", s.Red("FAIL"), r.Task, r.Model, r.Index+1, f.Kind, f.Step, f.Detail)
+		if path, ok := saved[i]; ok {
+			fmt.Printf("        %s\n", s.Dim("transcript: "+path))
 		}
 	}
 }
