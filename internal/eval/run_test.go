@@ -99,9 +99,9 @@ func TestRunTaskNamesTheStepEachFailedRunBrokeAt(t *testing.T) {
 	}{
 		{"answers without the tool", []Turn{{Text: "42"}}, GaveUp, 1},
 		{"calls a tool that does not exist", []Turn{wrong, {Text: "42"}}, WrongTool, 1},
-		{"bad arguments then answers", []Turn{bad, {Text: "42"}}, BadArguments, 1},
-		{"bad arguments on the second try", []Turn{{Calls: []ToolCall{{ID: "e", Name: "echo_missing"}}}, bad, bad, {Text: "42"}}, BadArguments, 2},
-		{"retries bad arguments", []Turn{bad, bad, {Text: "42"}}, BadArguments, 1},
+		{"bad arguments then answers", []Turn{bad, {Text: "42"}}, ToolError, 1},
+		{"bad arguments on the second try", []Turn{{Calls: []ToolCall{{ID: "e", Name: "echo_missing"}}}, bad, bad, {Text: "42"}}, ToolError, 2},
+		{"retries bad arguments", []Turn{bad, bad, {Text: "42"}}, ToolError, 1},
 		{"wrong answer", []Turn{callAdd(map[string]any{"a": 2, "b": 41}), {Text: "43"}}, WrongAnswer, 2},
 		{"never stops calling", []Turn{good, good, good, good}, StepLimit, 4},
 	}

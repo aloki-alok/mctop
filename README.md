@@ -190,8 +190,8 @@ add-then-echo  openai:qwen2.5-0.5b  2/5      40%  12-77%
   ...
 ```
 
-Each failed run names the step it broke at and why: `wrong tool`, `bad
-arguments`, `gave up`, `wrong answer`, or `step limit`. Its full transcript is
+Each failed run names the step it broke at and why: `wrong tool`, `tool
+error` (bad arguments or a server failure, with its message), `gave up`, `wrong answer`, or `step limit`. Its full transcript is
 saved under `.mctop/eval/` (`--transcripts DIR` to change). Above, the model
 said "the sum is 42, which is echoed back" without ever calling `echo`.
 
