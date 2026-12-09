@@ -123,14 +123,7 @@ func printEval(rep eval.Report) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "\ntask\tmodel\tpassed\trate\t95% range")
 	for _, st := range rep.Stats {
-		rate := fmt.Sprintf("%3.0f%%", st.Rate*100)
-		switch st.Passes {
-		case st.Runs:
-			rate = s.Green(rate)
-		case 0:
-			rate = s.Red(rate)
-		}
-		fmt.Fprintf(w, "%s\t%s\t%d/%d\t%s\t%.0f-%.0f%%\n", st.Task, st.Model, st.Passes, st.Runs, rate, st.Low*100, st.High*100)
+		fmt.Fprintf(w, "%s\t%s\t%d/%d\t%3.0f%%\t%.0f-%.0f%%\n", st.Task, st.Model, st.Passes, st.Runs, st.Rate*100, st.Low*100, st.High*100)
 	}
 	_ = w.Flush()
 
