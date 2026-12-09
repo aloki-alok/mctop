@@ -10,9 +10,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/mctop-org/mctop/internal/mcp"
-	"github.com/mctop-org/mctop/internal/spec"
-	"github.com/mctop-org/mctop/internal/tui"
+	"github.com/aloki-alok/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/internal/spec"
+	"github.com/aloki-alok/mctop/internal/tui"
 )
 
 // TUI connects to a target and opens the interactive browser. It is what a bare

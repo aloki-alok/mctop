@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mctop-org/mctop/internal/oauth"
+	"github.com/aloki-alok/mctop/internal/oauth"
 )
 
 // withAuth adds a cached OAuth bearer token to the headers for an http(s)

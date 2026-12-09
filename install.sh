@@ -5,7 +5,7 @@
 # falling back to $HOME/.local/bin when that is not writable).
 set -eu
 
-REPO="mctop-org/mctop"
+REPO="aloki-alok/mctop"
 
 err() {
 	echo "install: $1" >&2
