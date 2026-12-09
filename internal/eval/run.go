@@ -31,12 +31,12 @@ type Run struct {
 type FailKind string
 
 const (
-	WrongTool    FailKind = "wrong tool"
-	ToolError    FailKind = "tool error"
-	GaveUp       FailKind = "gave up"
-	WrongAnswer  FailKind = "wrong answer"
-	StepLimit    FailKind = "step limit"
-	Errored      FailKind = "error"
+	WrongTool   FailKind = "wrong tool"
+	ToolError   FailKind = "tool error"
+	GaveUp      FailKind = "gave up"
+	WrongAnswer FailKind = "wrong answer"
+	StepLimit   FailKind = "step limit"
+	Errored     FailKind = "error"
 )
 
 type Failure struct {
