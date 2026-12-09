@@ -2,7 +2,7 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
-## v0.17.0 (2026-12-09)
+## v0.17.1 (2026-12-09)
 
 - `mctop eval tasks.yaml --model provider:name` runs real agents against your server and reports each task's pass rate with a 95% range. It works with any OpenAI-compatible API and with Anthropic.
 - Each failed eval run names the step it broke at (wrong tool, tool error, gave up, wrong answer, step limit) and saves its transcript.
