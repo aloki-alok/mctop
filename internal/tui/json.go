@@ -310,8 +310,6 @@ func pickColumns(cols []string, n int) []string {
 	return out
 }
 
-// columnRank orders field names by how well they identify a record. Ties keep
-// their declared order via the stable sort in pickColumns.
 func columnRank(name string) int {
 	l := strings.ToLower(name)
 	switch {
@@ -503,9 +501,6 @@ func colorJSONValue(s string) string {
 	return b.String()
 }
 
-// colorJSONScalars colors numbers and literals in a chunk that contains no
-// strings. Numbers run first because literals carry no digits, so coloring them
-// afterward cannot corrupt the escape codes the numbers introduced.
 func colorJSONScalars(s string) string {
 	s = reNum.ReplaceAllStringFunc(s, func(m string) string { return jNum.Render(m) })
 	s = reLit.ReplaceAllStringFunc(s, func(m string) string { return jLit.Render(m) })

@@ -104,9 +104,6 @@ func (m model) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// firstMissingRequired finds the first required field left blank, so the form
-// can point at it instead of dispatching a call the server will only reject. A
-// whitespace-only value counts as blank, matching collectArgs.
 func (m model) firstMissingRequired() (int, bool) {
 	for i, fi := range m.inputs {
 		if fi.arg.Required && strings.TrimSpace(fi.input.Value()) == "" {
@@ -507,23 +504,11 @@ func (m model) fitResult(s string) string {
 	return out
 }
 
-// wrapPlain hard-wraps unstyled text to w columns so a long single line stays
-// fully scrollable. It is only used on text without ANSI styling, so wrapping by
-// rune count is exact.
 func wrapPlain(s string, w int) string {
 	if w < 1 {
 		return s
 	}
-	var out []string
-	for _, line := range strings.Split(s, "\n") {
-		r := []rune(line)
-		for len(r) > w {
-			out = append(out, string(r[:w]))
-			r = r[w:]
-		}
-		out = append(out, string(r))
-	}
-	return strings.Join(out, "\n")
+	return ansi.Hardwrap(s, w, true)
 }
 
 func (m model) outputIsJSON() bool {

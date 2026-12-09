@@ -81,9 +81,6 @@ type model struct {
 
 	width, height int
 
-	// form and result state, populated when those screens are active. At most
-	// one of formTool and formPrompt is set; it is what the form runs on enter
-	// and what e re-edits from the result screen.
 	formTool    *sdk.Tool
 	formPrompt  *sdk.Prompt
 	inputs      []formInput

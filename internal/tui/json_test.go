@@ -3,11 +3,15 @@ package tui
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 var ansiRe = regexp.MustCompile("\x1b\\[[0-9;]*m")
@@ -105,5 +109,30 @@ func TestIndentJSONMatchesStdlib(t *testing.T) {
 		if stripANSI(got) != want.String() {
 			t.Fatalf("indent mismatch for %s:\n got %q\nwant %q", raw, stripANSI(got), want.String())
 		}
+	}
+}
+
+func TestPickColumnsKeepsDeclaredOrderAmongTies(t *testing.T) {
+	cols := make([]string, 40)
+	for i := range cols {
+		cols[i] = fmt.Sprintf("field%02d", i)
+	}
+	cols[30] = "id"
+	got := pickColumns(cols, 5)
+	want := []string{"field00", "field01", "field02", "field03", "id"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("pickColumns = %v, want %v", got, want)
+	}
+}
+
+func TestColorJSONScalarsKeepsEscapesIntact(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+
+	got := colorJSONScalars("[1, true, null]")
+	want := "[" + jNum.Render("1") + ", " + jLit.Render("true") + ", " + jLit.Render("null") + "]"
+	if got != want {
+		t.Fatalf("colorJSONScalars = %q, want %q", got, want)
 	}
 }

@@ -3,6 +3,7 @@ package spec
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -104,5 +105,22 @@ func TestRecorderPinsSchemasOfCalledTools(t *testing.T) {
 	diffs, err := SchemaDiff(echo, loaded.Expect.Schemas["echo"])
 	if err != nil || len(diffs) != 0 {
 		t.Fatalf("pinned schema should round-trip through the file, diffs %v err %v", diffs, err)
+	}
+}
+
+func TestRecorderTakesConcurrentRecords(t *testing.T) {
+	r := NewRecorder("https://mcp.example.com/mcp", nil, false)
+	var wg sync.WaitGroup
+	for i := range 50 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r.Record("echo", map[string]any{"n": i}, false)
+			_ = r.Len()
+		}()
+	}
+	wg.Wait()
+	if got := len(r.Spec().Calls); got != 50 {
+		t.Fatalf("want 50 calls, got %d", got)
 	}
 }
