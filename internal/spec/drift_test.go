@@ -98,3 +98,19 @@ func TestRunFailsWhenAToolSchemaDrifts(t *testing.T) {
 		t.Fatalf("schema for a missing tool: %+v, want one fail", missing)
 	}
 }
+
+func TestSchemaDiffTreatsRequiredAsASet(t *testing.T) {
+	want := map[string]any{"required": []any{"a", "b"}}
+	got := map[string]any{"required": []any{"b", "a"}}
+	diffs, err := SchemaDiff(want, got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diffs) != 0 {
+		t.Fatalf("diffs = %v, want none for a reordered required list", diffs)
+	}
+	diffs, _ = SchemaDiff(want, map[string]any{"required": []any{"a"}})
+	if len(diffs) != 1 {
+		t.Fatalf("diffs = %v, want one for a dropped required field", diffs)
+	}
+}

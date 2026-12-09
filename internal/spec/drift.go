@@ -53,6 +53,8 @@ func diffValue(path string, want, got any, out *[]string) {
 				*out = append(*out, p+": removed")
 			case !inW:
 				*out = append(*out, p+": added")
+			case k == "required":
+				diffValue(p, sortedStrings(wv), sortedStrings(gv), out)
 			default:
 				diffValue(p, wv, gv, out)
 			}
@@ -62,6 +64,27 @@ func diffValue(path string, want, got any, out *[]string) {
 	if !reflect.DeepEqual(want, got) {
 		*out = append(*out, fmt.Sprintf("%s: was %s, now %s", orRoot(path), compact(want), compact(got)))
 	}
+}
+
+func sortedStrings(v any) any {
+	items, ok := v.([]any)
+	if !ok {
+		return v
+	}
+	names := make([]string, 0, len(items))
+	for _, item := range items {
+		s, ok := item.(string)
+		if !ok {
+			return v
+		}
+		names = append(names, s)
+	}
+	sort.Strings(names)
+	out := make([]any, len(names))
+	for i, s := range names {
+		out[i] = s
+	}
+	return out
 }
 
 func join(path, key string) string {
