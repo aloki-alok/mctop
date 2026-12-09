@@ -81,11 +81,14 @@ func (o *OpenAI) Next(ctx context.Context, msgs []Message, tools []ToolDef) (Tur
 		turn.Text = *msg.Content
 	}
 	for _, tc := range msg.ToolCalls {
-		args := map[string]any{}
+		var args map[string]any
 		if tc.Function.Arguments != "" {
 			if err := json.Unmarshal([]byte(tc.Function.Arguments), &args); err != nil {
 				args = map[string]any{"_unparsed": tc.Function.Arguments}
 			}
+		}
+		if args == nil {
+			args = map[string]any{}
 		}
 		turn.Calls = append(turn.Calls, ToolCall{ID: tc.ID, Name: tc.Function.Name, Args: args})
 	}

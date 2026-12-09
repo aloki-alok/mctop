@@ -78,6 +78,8 @@ func (s Suite) validate() error {
 			return fmt.Errorf("tasks[%d] is missing a name", i)
 		case seen[t.Name]:
 			return fmt.Errorf("task %q appears twice", t.Name)
+		case t.MaxSteps < 0:
+			return fmt.Errorf("task %q has a negative max_steps", t.Name)
 		case t.Prompt == "":
 			return fmt.Errorf("task %q is missing a prompt", t.Name)
 		case len(t.Expect.Tools) == 0 && t.Expect.AnswerContains == "":

@@ -108,3 +108,16 @@ func TestAnthropicSendsEmptyInputForANoArgumentCall(t *testing.T) {
 		t.Fatalf("got %s", data)
 	}
 }
+
+func TestOpenAINullArgumentsBecomeAnEmptyObject(t *testing.T) {
+	var req map[string]any
+	var hdr http.Header
+	url := fakeAPI(t, "/chat/completions", `{"choices":[{"message":{"tool_calls":[{"id":"c","type":"function","function":{"name":"ping","arguments":"null"}}]}}]}`, &req, &hdr)
+	turn, err := (&OpenAI{BaseURL: url, Model: "m"}).Next(context.Background(), history[:1], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if turn.Calls[0].Args == nil {
+		t.Fatal("args are nil, want an empty object so the MCP call sends {}")
+	}
+}

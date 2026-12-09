@@ -127,3 +127,15 @@ func TestSummarizeGivesPassRateAndSpread(t *testing.T) {
 		t.Fatalf("95%% interval = %.4f..%.4f, want 0.2307..0.8824", add.Low, add.High)
 	}
 }
+
+func TestToolDefsMakeNamesAPISafeAndUnique(t *testing.T) {
+	long := strings.Repeat("x", 70)
+	defs, toMCP := toolDefs([]*sdk.Tool{{Name: "fs.read"}, {Name: "fs/read"}, {Name: long}})
+	got := []string{defs[0].Name, defs[1].Name, defs[2].Name}
+	if got[0] != "fs_read" || got[1] != "fs_read_2" || got[2] != strings.Repeat("x", 64) {
+		t.Fatalf("names = %v", got)
+	}
+	if toMCP["fs_read"] != "fs.read" || toMCP["fs_read_2"] != "fs/read" || toMCP[got[2]] != long {
+		t.Fatalf("mapping back = %v", toMCP)
+	}
+}
