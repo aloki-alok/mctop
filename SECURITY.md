@@ -14,6 +14,22 @@ You get a first reply within 7 days. A confirmed problem gets a fix in a new rel
 
 Only the latest release gets security fixes. `mctop upgrade` moves you to it.
 
+## Verify a release
+
+Each release from v0.17.0 on has a signed `checksums.txt` and an SBOM (`.sbom.json`) for every archive. The signature is a keyless Sigstore bundle, tied to this repo's release workflow.
+
+1. Download your archive, `checksums.txt` and `checksums.txt.sigstore.json` from the [releases page](https://github.com/aloki-alok/mctop/releases).
+2. Check the signature with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/):
+
+   ```
+   cosign verify-blob checksums.txt \
+     --bundle checksums.txt.sigstore.json \
+     --certificate-identity-regexp '^https://github.com/aloki-alok/mctop/\.github/workflows/release\.yml@refs/tags/v' \
+     --certificate-oidc-issuer https://token.actions.githubusercontent.com
+   ```
+
+3. Check your archive against the signed list: `sha256sum --ignore-missing -c checksums.txt`.
+
 ## What counts
 
 mctop runs on your machine and talks to MCP servers you choose. These are in scope:
