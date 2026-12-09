@@ -155,8 +155,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	// A yank rides along in one render frame; the next key clears it so the
-	// OSC52 sequence is emitted to the terminal exactly once.
 	if _, ok := msg.(tea.KeyMsg); ok {
 		m.yankSeq = ""
 	}
@@ -334,10 +332,6 @@ func (m model) open() (tea.Model, tea.Cmd) {
 	}
 }
 
-// visibleItems is the indices of the active section's items matching the search
-// query, or all of them when the query is empty. The query matches an item's
-// name and its description, since a user often recalls what a tool does rather
-// than its exact name.
 func (m model) visibleItems() []int {
 	q := strings.ToLower(m.query)
 	var idx []int
@@ -385,8 +379,6 @@ func (m model) View() string {
 	if m.width == 0 || m.height == 0 {
 		return ""
 	}
-	// A pending yank is prefixed to the frame so the OSC52 sequence is written
-	// through bubbletea's own output rather than racing it on stdout.
 	return m.yankSeq + m.screenView()
 }
 

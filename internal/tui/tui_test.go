@@ -160,8 +160,6 @@ func TestVimOffDisablesMotions(t *testing.T) {
 }
 
 func TestResultBodyNeverExceedsWidth(t *testing.T) {
-	// A nested object with a very long string value takes the indented path,
-	// which does not wrap; fitResult must still keep every line within width.
 	m := model{screen: result, width: 40, height: 24}
 	m.vp = viewport.New(40, 10)
 	m.output = `{"a":{"x":"` + strings.Repeat("z", 600) + `"}}`

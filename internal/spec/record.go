@@ -9,9 +9,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Recorder accumulates the tool calls of a live session into a Spec, so an
-// interactive run can be replayed as a CI contract. It is safe for concurrent
-// Record calls, which arrive from the TUI's background commands.
 type Recorder struct {
 	mu      sync.Mutex
 	server  Server

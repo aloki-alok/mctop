@@ -17,9 +17,6 @@ func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
-// resolveVersion prefers the release ldflags value, then the module version Go
-// embeds in a `go install ...@vX.Y.Z` build, so those builds report their real
-// version instead of 0.0.0-dev.
 func resolveVersion() string {
 	if version != "0.0.0-dev" {
 		return version
@@ -76,8 +73,6 @@ func welcome(w *os.File) {
 	fmt.Fprintf(w, "\nrun %s for all commands.\n", s.Bold("mctop help"))
 }
 
-// quickstart renders one aligned "command  description" row, padding on the
-// plain command so ANSI codes never throw off the column.
 func quickstart(s ui.Style, command, desc string) string {
 	const width = 30
 	gap := width - len(command)

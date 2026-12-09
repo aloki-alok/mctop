@@ -27,9 +27,6 @@ func Record(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: mctop record <target> [-o spec.yaml]")
 		return 2
 	}
-	// Refuse to clobber an existing spec up front, not after the user has done a
-	// whole session: a hand-sharpened contract is exactly the file this would
-	// silently destroy.
 	if _, err := os.Stat(path); err == nil {
 		fmt.Fprintf(os.Stderr, "mctop: %s already exists; pick another with -o\n", path)
 		return 2

@@ -31,9 +31,6 @@ func (a Arg) hint() string {
 	}
 }
 
-// toolArgs reads a tool's input schema into an ordered argument list: required
-// parameters first in their declared order, then the rest alphabetically, since
-// the schema arrives as an unordered object.
 func toolArgs(t *sdk.Tool) []Arg {
 	schema, _ := t.InputSchema.(map[string]any)
 	props, _ := schema["properties"].(map[string]any)

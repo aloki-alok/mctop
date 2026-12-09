@@ -67,8 +67,6 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The resource indicator (RFC 8707) binds the token to this MCP server, as
-	// the MCP authorization spec requires.
 	resourceParam := oauth2.SetAuthURLParam("resource", prm.Resource)
 	authURL := conf.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier), resourceParam)
 

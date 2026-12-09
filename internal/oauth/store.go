@@ -19,8 +19,6 @@ type Creds struct {
 	Token    *oauth2.Token `json:"token"`
 }
 
-// hostKey reduces a server URL to the host used as the cache filename, so the
-// MCP endpoint and its origin share one set of credentials.
 func hostKey(server string) (string, error) {
 	u, err := url.Parse(server)
 	if err != nil || u.Host == "" {

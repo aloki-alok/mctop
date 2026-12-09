@@ -127,8 +127,6 @@ func TestTableCapsColumns(t *testing.T) {
 	}
 }
 
-// A wide record buries its identifying fields among filler (the shape of a
-// crowded analytics payload); the capped table must surface them anyway.
 func TestWideTableSurfacesIdentifyingColumns(t *testing.T) {
 	var fields []string
 	for i := 0; i < 10; i++ {

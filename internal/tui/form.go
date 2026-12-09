@@ -197,9 +197,6 @@ func collectArgs(inputs []formInput) map[string]any {
 	return args
 }
 
-// collectStringArgs reads the filled fields as-is for a prompt render: prompt
-// arguments are typed as strings by the protocol, so no JSON coercion — "5"
-// stays "5". Blanks are omitted like collectArgs.
 func collectStringArgs(inputs []formInput) map[string]string {
 	args := make(map[string]string)
 	for _, fi := range inputs {

@@ -50,8 +50,6 @@ func LS(args []string) int {
 	}
 	printSection(s, "tools", rows)
 
-	// Only request resources and prompts when advertised: asking a server that
-	// lacks them can error and close the session.
 	if client.HasResources() {
 		if resources, err := client.Resources(ctx); err == nil && len(resources) > 0 {
 			rows := make([][2]string, len(resources))
@@ -75,9 +73,6 @@ func LS(args []string) int {
 	return 0
 }
 
-// printSection prints an accented "label (n)" header followed by one aligned
-// "name  description" row each, padding on the plain name so styling does not
-// skew the column.
 func printSection(s ui.Style, label string, rows [][2]string) {
 	fmt.Printf("\n%s\n", s.Accent(fmt.Sprintf("%s (%d)", label, len(rows))))
 	for _, r := range rows {

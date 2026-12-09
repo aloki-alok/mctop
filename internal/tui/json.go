@@ -23,8 +23,6 @@ var (
 	reNum = regexp.MustCompile(`-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?`)
 )
 
-// object is a JSON object that remembers its key order, which json.Unmarshal into
-// a map would lose. Column and row order follow the original payload.
 type object struct {
 	keys []string
 	vals map[string]any

@@ -44,8 +44,6 @@ homebrew_casks:
     homepage: "https://github.com/aloki-alok/mctop"
     description: "A terminal client for MCP servers: explore, call, and CI-test any server."
     license: "MIT"
-    # Strip the quarantine flag so the unsigned binary runs without a Gatekeeper prompt.
-    # install_steps, not install: Homebrew deprecated Ruby postflight blocks in casks.
     hooks:
       post:
         install_steps: |
