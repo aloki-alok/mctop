@@ -13,7 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 const callTimeout = 60 * time.Second
@@ -152,7 +152,7 @@ func (m model) runCall() tea.Cmd {
 		if onCall != nil {
 			onCall(tool, args, res.IsError)
 		}
-		out := mcp.RenderResult(res)
+		out := mcpclient.RenderResult(res)
 		if res.IsError {
 			return callResultMsg{err: fmt.Errorf("tool returned an error"), output: out, elapsed: elapsed}
 		}
@@ -171,7 +171,7 @@ func (m model) readResource(uri string) tea.Cmd {
 		if err != nil {
 			return callResultMsg{err: err, elapsed: elapsed}
 		}
-		return callResultMsg{output: mcp.RenderResource(res), elapsed: elapsed, doc: true}
+		return callResultMsg{output: mcpclient.RenderResource(res), elapsed: elapsed, doc: true}
 	}
 }
 
@@ -186,7 +186,7 @@ func (m model) getPrompt(name string, args map[string]string) tea.Cmd {
 		if err != nil {
 			return callResultMsg{err: err, elapsed: elapsed}
 		}
-		return callResultMsg{output: mcp.RenderPrompt(res), elapsed: elapsed, doc: true}
+		return callResultMsg{output: mcpclient.RenderPrompt(res), elapsed: elapsed, doc: true}
 	}
 }
 

@@ -1,7 +1,7 @@
-// Package mcp wraps the official MCP Go SDK into the small surface mctop needs:
+// Package mcpclient wraps the official MCP Go SDK into the small surface mctop needs:
 // connect to a server, list its tools/resources/prompts, and call a tool. It
 // hides the SDK so the rest of mctop (subcommands, TUI) depends on one seam.
-package mcp
+package mcpclient
 
 import (
 	"context"

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 // dialTimeout bounds connecting to and querying a server, so a stuck server
@@ -22,7 +22,7 @@ const loginTimeout = 5 * time.Minute
 // alongside the remaining positional arguments, so every subcommand accepts auth
 // headers (a bearer token is just -H "Authorization: Bearer ...") and --sse
 // without each reimplementing flag scanning.
-func extractConn(args []string) (opts mcp.Options, rest []string, err error) {
+func extractConn(args []string) (opts mcpclient.Options, rest []string, err error) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch arg {
@@ -31,11 +31,11 @@ func extractConn(args []string) (opts mcp.Options, rest []string, err error) {
 			continue
 		case "-H", "--header":
 			if i+1 >= len(args) {
-				return mcp.Options{}, nil, fmt.Errorf("%s needs a \"Name: value\" argument", arg)
+				return mcpclient.Options{}, nil, fmt.Errorf("%s needs a \"Name: value\" argument", arg)
 			}
 			name, value, ok := strings.Cut(args[i+1], ":")
 			if !ok {
-				return mcp.Options{}, nil, fmt.Errorf("header %q must be \"Name: value\"", args[i+1])
+				return mcpclient.Options{}, nil, fmt.Errorf("header %q must be \"Name: value\"", args[i+1])
 			}
 			if opts.Headers == nil {
 				opts.Headers = make(map[string]string)

@@ -16,7 +16,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/aloki-alok/mctop/internal/config"
-	"github.com/aloki-alok/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 // chromeHeight is the lines the header (2) and footer (2) occupy, reserved from
@@ -78,7 +78,7 @@ type CallHook func(tool string, args map[string]any, isError bool)
 type model struct {
 	ctx       context.Context
 	server    string
-	client    *mcp.Client
+	client    *mcpclient.Client
 	tools     []*sdk.Tool
 	resources []*sdk.Resource
 	prompts   []*sdk.Prompt
@@ -136,7 +136,7 @@ func (m model) dispatch(title string, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 
 // New builds the model from an already-connected client and its loaded surface.
 // onCall may be nil.
-func New(ctx context.Context, server string, client *mcp.Client, tools []*sdk.Tool, resources []*sdk.Resource, prompts []*sdk.Prompt, onCall CallHook) tea.Model {
+func New(ctx context.Context, server string, client *mcpclient.Client, tools []*sdk.Tool, resources []*sdk.Resource, prompts []*sdk.Prompt, onCall CallHook) tea.Model {
 	return model{ctx: ctx, server: server, client: client, tools: tools, resources: resources, prompts: prompts, onCall: onCall, vim: config.Load().Vim, vp: viewport.New(0, 0), traceVP: viewport.New(0, 0), spin: newSpinner()}
 }
 

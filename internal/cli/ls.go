@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
 	"github.com/aloki-alok/mctop/internal/ui"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 // LS connects to the target and prints its tools, resources, and prompts.
@@ -27,7 +27,7 @@ func LS(args []string) int {
 	defer cancel()
 
 	opts.Headers = withAuth(ctx, target, opts.Headers)
-	client, err := mcp.Connect(ctx, target, opts)
+	client, err := mcpclient.Connect(ctx, target, opts)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		hintLogin(target, err)

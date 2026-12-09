@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
 	"github.com/aloki-alok/mctop/internal/spec"
 	"github.com/aloki-alok/mctop/internal/ui"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 // Test runs a contract spec against its server and exits 0 when every check
@@ -29,7 +29,7 @@ func Test(args []string) int {
 	ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 	defer cancel()
 
-	client, err := mcp.Connect(ctx, s.Server.Target(), mcp.Options{Headers: withAuth(ctx, s.Server.Target(), s.Server.Headers), SSE: s.Server.SSE})
+	client, err := mcpclient.Connect(ctx, s.Server.Target(), mcpclient.Options{Headers: withAuth(ctx, s.Server.Target(), s.Server.Headers), SSE: s.Server.SSE})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 1

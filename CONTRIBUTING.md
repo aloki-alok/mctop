@@ -20,7 +20,7 @@ go run . http://localhost:8080/mcp
 
 ## Layout
 
-- `internal/mcp` wraps the official Go SDK into the surface mctop needs.
+- `mcpclient` is the public Go client: connect, list, call. It wraps the official Go SDK.
 - `internal/tui` is the interactive client.
 - `internal/cli` holds the headless subcommands (`ls`, `call`, `test`, ...).
 - `internal/spec` parses and runs CI contracts.
@@ -30,7 +30,7 @@ go run . http://localhost:8080/mcp
 ## Pull requests
 
 - Keep each PR to one concern, with a clear title that says the intent.
-- Add a test for behavior you change, especially in `internal/mcp` and
+- Add a test for behavior you change, especially in `mcpclient` and
   `internal/spec` where a wrong result would lie to someone's CI.
 - `go test ./...` and `go vet ./...` must pass. CI runs both on every PR.
 - Match the surrounding style. No new dependency without a reason in the PR.

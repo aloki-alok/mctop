@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 // traceBody renders the recorded protocol frames for the trace overlay: each
@@ -35,12 +35,12 @@ func (m model) traceBody() string {
 
 // traceLine is the one-line header above a frame's JSON: a colored direction
 // arrow, the method or kind, and the time it crossed.
-func traceLine(f mcp.Frame) string {
+func traceLine(f mcpclient.Frame) string {
 	arrow, label, style := "→", "sent", accent
 	switch f.Dir {
-	case mcp.Received:
+	case mcpclient.Received:
 		arrow, label, style = "←", "received", green
-	case mcp.Failed:
+	case mcpclient.Failed:
 		arrow, label, style = "×", "error", red
 	}
 	head := style.Render(arrow + " " + label)

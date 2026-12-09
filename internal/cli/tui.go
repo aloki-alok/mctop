@@ -10,9 +10,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
 	"github.com/aloki-alok/mctop/internal/spec"
 	"github.com/aloki-alok/mctop/internal/tui"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 // TUI connects to a target and opens the interactive browser. It is what a bare
@@ -57,16 +57,16 @@ func runTUI(args []string, recordPath string) int {
 	// connect against a timer and bail with an error instead.
 	fmt.Fprintf(os.Stderr, "connecting to %s ...\n", target)
 	type dialResult struct {
-		client *mcp.Client
+		client *mcpclient.Client
 		err    error
 	}
 	dialed := make(chan dialResult, 1)
 	go func() {
-		c, e := mcp.Connect(ctx, target, opts)
+		c, e := mcpclient.Connect(ctx, target, opts)
 		dialed <- dialResult{c, e}
 	}()
 
-	var client *mcp.Client
+	var client *mcpclient.Client
 	select {
 	case d := <-dialed:
 		client, err = d.client, d.err
