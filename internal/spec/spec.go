@@ -31,7 +31,8 @@ type Server struct {
 
 // Expect lists invariants about the server's surface.
 type Expect struct {
-	Tools []string `yaml:"tools,omitempty"`
+	Tools   []string       `yaml:"tools,omitempty"`
+	Schemas map[string]any `yaml:"schemas,omitempty"`
 }
 
 // Call invokes a tool and asserts on its result.

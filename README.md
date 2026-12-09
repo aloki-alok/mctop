@@ -118,6 +118,12 @@ server:
     Authorization: "Bearer ${TOKEN}"   # expanded from the environment
 expect:
   tools: [search, fetch]
+  schemas:                             # pinned input schemas
+    search:
+      type: object
+      properties:
+        query: { type: string }
+      required: [query]
 calls:
   - tool: search
     args: { query: "hello" }
@@ -130,9 +136,13 @@ calls:
 mctop test spec.yaml --report json
 ```
 
+A pinned schema fails the run when any part of it changes, and the report names
+the field: `properties.query.type: was "string", now "integer"`.
+
 You don't have to write a spec by hand: `mctop record <target> -o spec.yaml`
 opens the interactive client and saves every tool call you make as a spec step,
-asserting the error status it observed. Headers passed with `-H` are written as
+asserting the error status it observed and pinning the schema of each tool you
+called. Headers passed with `-H` are written as
 `$NAME` environment references, so the file is safe to commit. Sharpen the
 recorded steps with `contains` assertions where it strengthens the contract.
 

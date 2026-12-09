@@ -10,6 +10,14 @@ expect:
   tools:
     - echo
     - add
+  schemas:
+    add:
+      type: object
+      properties:
+        a: {type: number, description: the first addend}
+        b: {type: number, description: the second addend}
+      required: [a, b]
+      additionalProperties: false
 calls:
   - tool: add
     args:
