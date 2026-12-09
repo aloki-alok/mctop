@@ -2,12 +2,18 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
-## Unreleased
+## v0.17.0 (2026-12-09)
 
+- `mctop eval tasks.yaml --model provider:name` runs real agents against your server and reports each task's pass rate with a 95% range. It works with any OpenAI-compatible API and with Anthropic.
+- Each failed eval run names the step it broke at (wrong tool, tool error, gave up, wrong answer, step limit) and saves its transcript.
+- Eval reports tokens, cost and time per task and model.
+- `mctop eval --baseline` exits 1 when a task's pass rate drops or its cost jumps, so it can gate a pull request.
+- Other Go programs can import the MCP client as `github.com/aloki-alok/mctop/mcpclient`.
 - `mctop test` fails when a tool's input schema changes, and names the field that moved. Pin schemas under `expect.schemas`.
 - `mctop record` pins the schema of every tool you called.
 - mctop moved to [aloki-alok/mctop](https://github.com/aloki-alok/mctop). Install with `go install github.com/aloki-alok/mctop@latest` or `brew install aloki-alok/tap/mctop`.
 - Added a security policy, this changelog, and a code of conduct.
+- Releases are signed with cosign and ship an SBOM per archive.
 
 ## v0.16.0 (2026-08-13)
 
