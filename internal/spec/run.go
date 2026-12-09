@@ -3,6 +3,7 @@ package spec
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/aloki-alok/mctop/internal/mcp"
@@ -21,6 +22,7 @@ type Result struct {
 func Run(ctx context.Context, c *mcp.Client, s *Spec) []Result {
 	var results []Result
 	results = append(results, checkTools(ctx, c, s.Expect.Tools)...)
+	results = append(results, checkSchemas(ctx, c, s.Expect.Schemas)...)
 	for _, call := range s.Calls {
 		results = append(results, runCall(ctx, c, call))
 	}
@@ -46,6 +48,43 @@ func checkTools(ctx context.Context, c *mcp.Client, want []string) []Result {
 		if present[name] {
 			results[i].Detail = "present"
 		}
+	}
+	return results
+}
+
+func checkSchemas(ctx context.Context, c *mcp.Client, want map[string]any) []Result {
+	if len(want) == 0 {
+		return nil
+	}
+	tools, err := c.Tools(ctx)
+	if err != nil {
+		return []Result{{Name: "list tools", Pass: false, Detail: err.Error()}}
+	}
+	live := make(map[string]any, len(tools))
+	for _, t := range tools {
+		live[t.Name] = t.InputSchema
+	}
+
+	names := make([]string, 0, len(want))
+	for name := range want {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	results := make([]Result, len(names))
+	for i, name := range names {
+		r := Result{Name: "schema " + name, Pass: true, Detail: "unchanged"}
+		got, ok := live[name]
+		diffs, err := SchemaDiff(want[name], got)
+		switch {
+		case !ok:
+			r.Pass, r.Detail = false, "tool missing"
+		case err != nil:
+			r.Pass, r.Detail = false, err.Error()
+		case len(diffs) > 0:
+			r.Pass, r.Detail = false, "drifted: "+strings.Join(diffs, "; ")
+		}
+		results[i] = r
 	}
 	return results
 }
