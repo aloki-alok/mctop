@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Build mctop logo SVGs from real Anthrosevka Mono glyph outlines.
-
-Brackets use the Regular weight, the wordmark uses Bold. Glyph contours are
-emitted as <path> data so the assets carry no font dependency.
-"""
 import os
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen

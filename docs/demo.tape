@@ -1,11 +1,3 @@
-#
-#   go build -o /tmp/mctop .
-#   go run ./examples/demoserver &        # serves :8080
-#   alias mctop=/tmp/mctop
-#   vhs docs/demo.tape
-#
-# On a headless or root environment set VHS_NO_SANDBOX=1 first.
-
 Output "docs/demo.gif"
 Set Shell "zsh"
 Set FontSize 15
