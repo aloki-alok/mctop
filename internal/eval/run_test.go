@@ -72,7 +72,7 @@ func TestRunTaskPassesWhenTheAgentUsesTheToolAndAnswers(t *testing.T) {
 
 	run := RunTask(context.Background(), c, m, addTask, 0)
 	if !run.Pass {
-		t.Fatalf("run failed: %s", run.Reason)
+		t.Fatalf("run failed: %+v", run.Failure)
 	}
 	if len(m.tools) != 1 || m.tools[0].Name != "math_add" {
 		t.Fatalf("tools offered to the model = %+v, want one named math_add", m.tools)
@@ -86,26 +86,46 @@ func TestRunTaskPassesWhenTheAgentUsesTheToolAndAnswers(t *testing.T) {
 	}
 }
 
-func TestRunTaskFailures(t *testing.T) {
+func TestRunTaskNamesTheStepEachFailedRunBrokeAt(t *testing.T) {
 	c := connectAddServer(t)
+	good := callAdd(map[string]any{"a": 2, "b": 40})
+	bad := callAdd(map[string]any{"a": "two"})
+	wrong := Turn{Calls: []ToolCall{{ID: "x", Name: "subtract"}}}
 	cases := []struct {
-		name   string
-		turns  []Turn
-		reason string
+		name  string
+		turns []Turn
+		kind  FailKind
+		step  int
 	}{
-		{"answers without the tool", []Turn{{Text: "42"}}, "never called math.add successfully"},
-		{"bad arguments then answers", []Turn{callAdd(map[string]any{"a": "two"}), {Text: "42"}}, "never called math.add successfully"},
-		{"wrong answer", []Turn{callAdd(map[string]any{"a": 2, "b": 41}), {Text: "43"}}, `answer does not contain "42"`},
-		{"never stops calling", []Turn{callAdd(map[string]any{"a": 1, "b": 1}), callAdd(map[string]any{"a": 1, "b": 1}), callAdd(map[string]any{"a": 1, "b": 1}), callAdd(map[string]any{"a": 1, "b": 1})}, "no final answer within 4 steps"},
-		{"unknown tool", []Turn{{Calls: []ToolCall{{ID: "x", Name: "subtract"}}}, {Text: "42"}}, "never called math.add successfully"},
+		{"answers without the tool", []Turn{{Text: "42"}}, GaveUp, 1},
+		{"calls a tool that does not exist", []Turn{wrong, {Text: "42"}}, WrongTool, 1},
+		{"bad arguments then answers", []Turn{bad, {Text: "42"}}, BadArguments, 1},
+		{"bad arguments on the second try", []Turn{{Calls: []ToolCall{{ID: "e", Name: "echo_missing"}}}, bad, bad, {Text: "42"}}, BadArguments, 2},
+		{"retries bad arguments", []Turn{bad, bad, {Text: "42"}}, BadArguments, 1},
+		{"wrong answer", []Turn{callAdd(map[string]any{"a": 2, "b": 41}), {Text: "43"}}, WrongAnswer, 2},
+		{"never stops calling", []Turn{good, good, good, good}, StepLimit, 4},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			run := RunTask(context.Background(), c, &scripted{turns: tc.turns}, addTask, 0)
-			if run.Pass || run.Reason != tc.reason {
-				t.Fatalf("pass=%v reason=%q, want fail with %q", run.Pass, run.Reason, tc.reason)
+			if run.Pass || run.Failure == nil {
+				t.Fatalf("run passed or has no failure: %+v", run)
+			}
+			if run.Failure.Kind != tc.kind || run.Failure.Step != tc.step {
+				t.Fatalf("failure = %+v, want %s at step %d", *run.Failure, tc.kind, tc.step)
+			}
+			if run.Failure.Detail == "" {
+				t.Fatal("failure has no detail")
 			}
 		})
+	}
+}
+
+func TestRunTaskPassHasNoFailure(t *testing.T) {
+	c := connectAddServer(t)
+	run := RunTask(context.Background(), c, &scripted{turns: []Turn{callAdd(map[string]any{"a": 2, "b": 40}), {Text: "42"}}}, addTask, 0)
+	if !run.Pass || run.Failure != nil {
+		t.Fatalf("pass=%v failure=%+v", run.Pass, run.Failure)
 	}
 }
 
