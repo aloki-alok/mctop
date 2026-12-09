@@ -12,6 +12,6 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - run: uvx --from git+https://github.com/aloki-alok/kagestack@1dec4aff62c78d1756145a5688d8ee0ea17092c8 ks ci --base "$BASE"
+      - run: uvx --from git+https://github.com/aloki-alok/kagestack@3f497a93c3f3f2397f410172f5cfd3919032b566 ks ci --base "$BASE"
         env:
           BASE: origin/${{ github.base_ref }}
