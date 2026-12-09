@@ -16,7 +16,7 @@ Only the latest release gets security fixes. `mctop upgrade` moves you to it.
 
 ## Verify a release
 
-Each release from v0.17.0 on has a signed `checksums.txt` and an SBOM (`.sbom.json`) for every archive. The signature is a keyless Sigstore bundle, tied to this repo's release workflow.
+Each release from v0.17.1 on has a signed `checksums.txt` and an SBOM (`.sbom.json`) for every archive. The signature is a keyless Sigstore bundle, tied to this repo's release workflow.
 
 1. Download your archive, `checksums.txt` and `checksums.txt.sigstore.json` from the [releases page](https://github.com/aloki-alok/mctop/releases).
 2. Check the signature with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/):
