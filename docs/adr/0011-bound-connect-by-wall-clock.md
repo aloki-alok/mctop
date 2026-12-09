@@ -2,7 +2,7 @@
 
 ## Context
 
-The SDK detaches the connection from the context passed to `Connect`, so a live session outlives a connect deadline ([go-sdk v1.6.1, mcp/streamable.go:1589-1598](https://github.com/modelcontextprotocol/go-sdk/blob/v1.6.1/mcp/streamable.go#L1589-L1598)). That also means a stalled handshake ignores the deadline. The TUI froze forever on such a server.
+The SDK detaches the context passed to `Connect` for the transport's own requests, so a live session outlives a connect deadline (see [go-sdk v1.6.1, mcp/streamable.go:1589-1598](https://github.com/modelcontextprotocol/go-sdk/blob/v1.6.1/mcp/streamable.go#L1589-L1598) for the standalone stream). The TUI passed its long-lived session context to `Connect` with no deadline. A server that accepted the connection but never answered the handshake froze the TUI with no feedback (commit 2d6102c, 2026-06-22).
 
 ## Decision
 
