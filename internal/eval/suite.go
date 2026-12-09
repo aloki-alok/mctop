@@ -15,9 +15,10 @@ const (
 )
 
 type Suite struct {
-	Server spec.Server `yaml:"server"`
-	Runs   int         `yaml:"runs,omitempty"`
-	Tasks  []Task      `yaml:"tasks"`
+	Server spec.Server      `yaml:"server"`
+	Runs   int              `yaml:"runs,omitempty"`
+	Prices map[string]Price `yaml:"prices,omitempty"`
+	Tasks  []Task           `yaml:"tasks"`
 }
 
 type Task struct {
