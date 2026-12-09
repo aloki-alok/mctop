@@ -167,6 +167,13 @@ go run ./examples/demoserver
 mctop ls http://localhost:8080/mcp
 ```
 
+## Project
+
+- [CHANGELOG](./CHANGELOG.md): what changed in each release.
+- [CONTRIBUTING](./CONTRIBUTING.md): build, test, and open a pull request.
+- [SECURITY](./SECURITY.md): report a vulnerability privately.
+- [CODE OF CONDUCT](./CODE_OF_CONDUCT.md): how we treat each other here.
+
 ## License
 
 MIT, see [LICENSE](./LICENSE). Built by [Alok Ranjan](https://alokranjan.me/),

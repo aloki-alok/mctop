@@ -1,0 +1,97 @@
+# Changelog
+
+Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
+
+## Unreleased
+
+- `mctop test` fails when a tool's input schema changes, and names the field that moved. Pin schemas under `expect.schemas`.
+- `mctop record` pins the schema of every tool you called.
+- mctop moved to [aloki-alok/mctop](https://github.com/aloki-alok/mctop). Install with `go install github.com/aloki-alok/mctop@latest` or `brew install aloki-alok/tap/mctop`.
+- Added a security policy, this changelog, and a code of conduct.
+
+## v0.16.0 (2026-08-13)
+
+- `mctop record <target>` saves a live session as a test spec.
+- Prompts with arguments open a fill-in form.
+- Wide tables keep the columns that identify a row.
+- `mctop version` reports the real version in `go install` builds.
+
+## v0.15.0 (2026-06-28)
+
+- Install with `curl -fsSL https://mctop.org/install | sh`.
+- The module path moved to `github.com/mctop-org/mctop`.
+- Homebrew cask at `mctop-org/tap/mctop`.
+
+## v0.14.0 (2026-06-27)
+
+- Argument forms show a schema's enum, default, and format.
+- Search matches item descriptions too.
+- A form will not submit with an empty required argument.
+
+## v0.13.2 (2026-06-22)
+
+- Resource and prompt bodies render as formatted markdown.
+
+## v0.13.1 (2026-06-21)
+
+- The TUI gives up on a stalled server instead of freezing.
+
+## v0.13.0 (2026-06-21)
+
+- Protocol trace overlay in the TUI, opened with `T`.
+- CI runs vet, tests, and a build on every push.
+- MIT license file.
+
+## v0.12.0 (2026-06-20)
+
+- Tool results show their most structured form.
+
+## v0.11.0 (2026-06-20)
+
+- Envelope results (`{status, data: [...]}`) navigate as row lists. Wide tables are capped.
+
+## v0.10.0 (2026-06-20)
+
+- An array of objects renders as a selectable table. Open a row for its detail view.
+
+## v0.9.0 (2026-06-20)
+
+- Results render as a readable insight view, not only pretty JSON.
+
+## v0.8.1 (2026-06-20)
+
+- Heavy results no longer break the terminal.
+
+## v0.8.0 (2026-06-20)
+
+- Results lay out by shape: tables for lists, aligned keys for objects.
+
+## v0.7.0 (2026-06-20)
+
+- Pretty JSON results with a raw toggle. Copy a result with `y`. Vim mode toggle.
+
+## v0.6.0 (2026-06-20)
+
+- New navigation keys and a help overlay.
+- Resources and prompts load only when the server offers them.
+
+## v0.5.0 (2026-06-19)
+
+- Redesigned TUI that fills the terminal.
+
+## v0.4.0 (2026-06-19)
+
+- `mctop upgrade` updates mctop in place.
+
+## v0.3.0 (2026-06-19)
+
+- Interactive TUI: browse tools, resources, and prompts, call tools from a form, and search with `/`.
+
+## v0.2.0 (2026-06-19)
+
+- OAuth login with `mctop login` and `mctop logout`.
+- Colored `ls` and test output.
+
+## v0.1.0 (2026-06-19)
+
+- First release: `ls`, `call`, `test`, auth headers, and the install script.
