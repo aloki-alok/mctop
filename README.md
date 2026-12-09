@@ -184,10 +184,16 @@ $ OPENAI_BASE_URL=http://localhost:8081/v1 mctop eval examples/tasks.yaml --mode
 task           model                passed  rate  95% range
 add            openai:qwen2.5-0.5b  5/5     100%  57-100%
 echo           openai:qwen2.5-0.5b  5/5     100%  57-100%
-add-then-echo  openai:qwen2.5-0.5b  3/5      60%  23-88%
-  FAIL  add-then-echo  openai:qwen2.5-0.5b run 1: never called echo successfully
-  FAIL  add-then-echo  openai:qwen2.5-0.5b run 3: never called echo successfully
+add-then-echo  openai:qwen2.5-0.5b  2/5      40%  12-77%
+  FAIL  add-then-echo  openai:qwen2.5-0.5b run 1: gave up at step 2: answered without calling echo
+        transcript: .mctop/eval/add-then-echo-openai_qwen2.5-0.5b-1.json
+  ...
 ```
+
+Each failed run names the step it broke at and why: `wrong tool`, `tool
+error` (bad arguments or a server failure, with its message), `gave up`, `wrong answer`, or `step limit`. Its full transcript is
+saved under `.mctop/eval/` (`--transcripts DIR` to change). Above, the model
+said "the sum is 42, which is echoed back" without ever calling `echo`.
 
 The range is a 95% confidence interval for the true pass rate, so you can tell
 a real change from luck. More runs narrow it.
