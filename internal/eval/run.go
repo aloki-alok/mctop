@@ -32,7 +32,7 @@ type FailKind string
 
 const (
 	WrongTool    FailKind = "wrong tool"
-	BadArguments FailKind = "bad arguments"
+	ToolError    FailKind = "tool error"
 	GaveUp       FailKind = "gave up"
 	WrongAnswer  FailKind = "wrong answer"
 	StepLimit    FailKind = "step limit"
@@ -162,7 +162,7 @@ func judge(want Expect, attempts []attempt, answer string, finalStep int) *Failu
 		if tried[tool] {
 			for _, a := range attempts {
 				if a.tool == tool && a.isError {
-					return &Failure{Kind: BadArguments, Step: a.step, Detail: fmt.Sprintf("%s failed: %s", tool, firstLine(a.result))}
+					return &Failure{Kind: ToolError, Step: a.step, Detail: fmt.Sprintf("%s failed: %s", tool, firstLine(a.result))}
 				}
 			}
 		}
