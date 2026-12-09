@@ -54,8 +54,8 @@ func TestRenderTableArrayOfObjects(t *testing.T) {
 		}
 	}
 	header := strings.SplitN(plain, "\n", 2)[0]
-	if !(strings.Index(header, "name") < strings.Index(header, "models") &&
-		strings.Index(header, "models") < strings.Index(header, "enabled")) {
+	if strings.Index(header, "name") >= strings.Index(header, "models") ||
+		strings.Index(header, "models") >= strings.Index(header, "enabled") {
 		t.Fatalf("columns out of order: %q", header)
 	}
 }

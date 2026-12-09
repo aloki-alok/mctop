@@ -52,13 +52,12 @@ var (
 	colGreen  = lipgloss.Color("114")
 	colRed    = lipgloss.Color("203")
 
-	accent  = lipgloss.NewStyle().Foreground(colAccent)
-	bold    = lipgloss.NewStyle().Bold(true)
-	dim     = lipgloss.NewStyle().Faint(true)
-	cursorS = lipgloss.NewStyle().Foreground(colAccent).Bold(true)
-	red     = lipgloss.NewStyle().Foreground(colRed)
-	green   = lipgloss.NewStyle().Foreground(colGreen)
-	barS    = lipgloss.NewStyle().Foreground(colAccent)
+	accent = lipgloss.NewStyle().Foreground(colAccent)
+	bold   = lipgloss.NewStyle().Bold(true)
+	dim    = lipgloss.NewStyle().Faint(true)
+	red    = lipgloss.NewStyle().Foreground(colRed)
+	green  = lipgloss.NewStyle().Foreground(colGreen)
+	barS   = lipgloss.NewStyle().Foreground(colAccent)
 )
 
 func newSpinner() spinner.Model {

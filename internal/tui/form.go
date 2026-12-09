@@ -238,14 +238,14 @@ func (m model) updateResult(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if listNav {
 				m.moveRow(1)
 			} else {
-				m.vp.LineDown(1)
+				m.vp.ScrollDown(1)
 			}
 			return m, nil
 		case "k":
 			if listNav {
 				m.moveRow(-1)
 			} else {
-				m.vp.LineUp(1)
+				m.vp.ScrollUp(1)
 			}
 			return m, nil
 		case "g":
@@ -318,25 +318,25 @@ func (m model) updateResult(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if listNav {
 			m.moveRow(1)
 		} else {
-			m.vp.LineDown(1)
+			m.vp.ScrollDown(1)
 		}
 	case "up":
 		if listNav {
 			m.moveRow(-1)
 		} else {
-			m.vp.LineUp(1)
+			m.vp.ScrollUp(1)
 		}
 	case "ctrl+d":
 		if listNav {
 			m.moveRow(m.rowPage())
 		} else {
-			m.vp.HalfViewDown()
+			m.vp.HalfPageDown()
 		}
 	case "ctrl+u":
 		if listNav {
 			m.moveRow(-m.rowPage())
 		} else {
-			m.vp.HalfViewUp()
+			m.vp.HalfPageUp()
 		}
 	case "home":
 		if listNav {
