@@ -209,6 +209,31 @@ a real change from luck. More runs narrow it.
 - `--runs N` overrides the file. `--report json` prints every run with its
   transcript.
 
+### Fail a pull request when agents get worse
+
+Save a baseline once, commit it, and compare every later run against it.
+
+```
+mctop eval tasks.yaml --model openai:gpt-4.1-mini --save-baseline eval-baseline.json
+mctop eval tasks.yaml --model openai:gpt-4.1-mini --baseline eval-baseline.json
+```
+
+The second command exits 1 and names each task whose pass rate fell by more
+than 20 points or whose cost rose by more than 25%. `--max-drop` and
+`--max-cost-rise` change the limits. With five runs one failed run is 20 points,
+so the default tolerates a single unlucky run. Against a copy of the demo server
+whose `add` tool times out:
+
+```
+task  model                passed  rate  95% range  tokens in/out  cost       time
+add   openai:qwen2.5-0.5b  0/5       0%  0-43%      628/57         $0.000085  4.5s
+  FAIL  add  openai:qwen2.5-0.5b run 1: tool error at step 1: add failed: upstream timeout
+  ...
+
+1 regression(s) against baseline.json:
+  REGRESSED  add (openai:qwen2.5-0.5b): pass rate fell from 100% to 0%
+```
+
 ## Use mctop from Go
 
 The `mcpclient` package connects to any MCP server mctop can reach (a command
