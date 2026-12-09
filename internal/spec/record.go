@@ -13,9 +13,10 @@ import (
 // interactive run can be replayed as a CI contract. It is safe for concurrent
 // Record calls, which arrive from the TUI's background commands.
 type Recorder struct {
-	mu     sync.Mutex
-	server Server
-	calls  []Call
+	mu      sync.Mutex
+	server  Server
+	calls   []Call
+	schemas map[string]any
 }
 
 // NewRecorder starts a recording against the given target. Header values are
@@ -62,6 +63,12 @@ func (r *Recorder) Record(tool string, args map[string]any, isError bool) {
 	r.calls = append(r.calls, c)
 }
 
+func (r *Recorder) PinSchemas(schemas map[string]any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.schemas = schemas
+}
+
 // Len is how many calls have been recorded.
 func (r *Recorder) Len() int {
 	r.mu.Lock()
@@ -76,13 +83,21 @@ func (r *Recorder) Spec() *Spec {
 	defer r.mu.Unlock()
 	seen := make(map[string]bool)
 	var tools []string
+	var schemas map[string]any
 	for _, c := range r.calls {
-		if !seen[c.Tool] {
-			seen[c.Tool] = true
-			tools = append(tools, c.Tool)
+		if seen[c.Tool] {
+			continue
+		}
+		seen[c.Tool] = true
+		tools = append(tools, c.Tool)
+		if schema, ok := r.schemas[c.Tool]; ok {
+			if schemas == nil {
+				schemas = make(map[string]any)
+			}
+			schemas[c.Tool] = schema
 		}
 	}
-	return &Spec{Server: r.server, Expect: Expect{Tools: tools}, Calls: r.calls}
+	return &Spec{Server: r.server, Expect: Expect{Tools: tools, Schemas: schemas}, Calls: r.calls}
 }
 
 // Write saves the recording to path as a spec file mctop test runs. The

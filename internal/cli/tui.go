@@ -101,6 +101,11 @@ func runTUI(args []string, recordPath string) int {
 
 	var onCall tui.CallHook
 	if rec != nil {
+		schemas := make(map[string]any, len(tools))
+		for _, t := range tools {
+			schemas[t.Name] = t.InputSchema
+		}
+		rec.PinSchemas(schemas)
 		onCall = rec.Record
 	}
 	program := tea.NewProgram(tui.New(ctx, target, client, tools, resources, prompts, onCall), tea.WithAltScreen())

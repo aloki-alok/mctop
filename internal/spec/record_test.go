@@ -83,3 +83,28 @@ func TestRecorderWriteRoundTrips(t *testing.T) {
 		t.Fatalf("calls lost in round trip: %+v", s.Calls)
 	}
 }
+
+func TestRecorderPinsSchemasOfCalledTools(t *testing.T) {
+	r := NewRecorder("https://mcp.example.com/mcp", nil, false)
+	echo := map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}}
+	r.PinSchemas(map[string]any{"echo": echo, "unused": map[string]any{"type": "object"}})
+	r.Record("echo", map[string]any{"text": "hi"}, false)
+
+	s := r.Spec()
+	if len(s.Expect.Schemas) != 1 || s.Expect.Schemas["echo"] == nil {
+		t.Fatalf("expect.schemas should pin only called tools, got %v", s.Expect.Schemas)
+	}
+
+	path := filepath.Join(t.TempDir(), "rec.yaml")
+	if err := r.Write(path); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	diffs, err := SchemaDiff(echo, loaded.Expect.Schemas["echo"])
+	if err != nil || len(diffs) != 0 {
+		t.Fatalf("pinned schema should round-trip through the file, diffs %v err %v", diffs, err)
+	}
+}
