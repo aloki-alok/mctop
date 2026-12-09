@@ -13,24 +13,31 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--transcripts DIR] [--report json]"
+const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--transcripts DIR] [--report json]\n       [--save-baseline FILE] [--baseline FILE [--max-drop PCT] [--max-cost-rise PCT]]"
 
-const defaultTranscriptDir = ".mctop/eval"
+const (
+	defaultTranscriptDir = ".mctop/eval"
+	defaultMaxDropPct    = 20
+	defaultMaxCostPct    = 25
+)
 
 type evalArgs struct {
-	path        string
-	models      []string
-	runs        int
-	asJSON      bool
-	transcripts string
+	path         string
+	models       []string
+	runs         int
+	asJSON       bool
+	transcripts  string
+	baseline     string
+	saveBaseline string
+	limits       eval.Limits
 }
 
 func parseEvalArgs(args []string) (evalArgs, error) {
-	a := evalArgs{transcripts: defaultTranscriptDir}
+	a := evalArgs{transcripts: defaultTranscriptDir, limits: eval.Limits{MaxDrop: defaultMaxDropPct / 100.0, MaxCostRise: defaultMaxCostPct / 100.0}}
 	for i := 0; i < len(args); i++ {
 		flag := args[i]
 		switch flag {
-		case "--model", "-m", "--runs", "--report", "--transcripts":
+		case "--model", "-m", "--runs", "--report", "--transcripts", "--baseline", "--save-baseline", "--max-drop", "--max-cost-rise":
 			if i+1 >= len(args) {
 				return a, fmt.Errorf("%s needs a value", flag)
 			}
@@ -47,6 +54,20 @@ func parseEvalArgs(args []string) (evalArgs, error) {
 				a.runs = n
 			case "--transcripts":
 				a.transcripts = val
+			case "--baseline":
+				a.baseline = val
+			case "--save-baseline":
+				a.saveBaseline = val
+			case "--max-drop", "--max-cost-rise":
+				pct, err := strconv.ParseFloat(val, 64)
+				if err != nil || pct < 0 {
+					return a, fmt.Errorf("%s takes a percentage, such as 20", flag)
+				}
+				if flag == "--max-drop" {
+					a.limits.MaxDrop = pct / 100
+				} else {
+					a.limits.MaxCostRise = pct / 100
+				}
 			case "--report":
 				if val != "json" {
 					return a, fmt.Errorf("--report only supports json")
@@ -75,6 +96,13 @@ func Eval(args []string) int {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		fmt.Fprintln(os.Stderr, evalUsage)
 		return 2
+	}
+	var baseline []eval.Stat
+	if a.baseline != "" {
+		if baseline, err = eval.LoadBaseline(a.baseline); err != nil {
+			fmt.Fprintln(os.Stderr, "mctop:", err)
+			return 2
+		}
 	}
 	suite, err := eval.Load(a.path)
 	if err != nil {
@@ -127,13 +155,46 @@ func Eval(args []string) int {
 	}
 
 	rep := eval.Summarize(runs, suite.Prices)
-	if a.asJSON {
-		out, _ := json.MarshalIndent(rep, "", "  ")
-		fmt.Println(string(out))
-		return 0
+	if a.saveBaseline != "" {
+		if err := eval.SaveBaseline(a.saveBaseline, rep.Stats); err != nil {
+			fmt.Fprintln(os.Stderr, "mctop:", err)
+			return 1
+		}
 	}
-	printEval(rep, saved)
+	var regs []eval.Regression
+	if a.baseline != "" {
+		regs = eval.Compare(baseline, rep.Stats, a.limits)
+	}
+
+	if a.asJSON {
+		out, _ := json.MarshalIndent(struct {
+			eval.Report
+			Regressions []eval.Regression `json:"regressions,omitempty"`
+		}{rep, regs}, "", "  ")
+		fmt.Println(string(out))
+	} else {
+		printEval(rep, saved)
+		printRegressions(regs, a.baseline)
+	}
+	if len(regs) > 0 {
+		return 1
+	}
 	return 0
+}
+
+func printRegressions(regs []eval.Regression, baseline string) {
+	if baseline == "" {
+		return
+	}
+	s := ui.For(os.Stdout)
+	if len(regs) == 0 {
+		fmt.Printf("\n%s\n", s.Green("no regressions against "+baseline))
+		return
+	}
+	fmt.Printf("\n%s\n", s.Red(fmt.Sprintf("%d regression(s) against %s:", len(regs), baseline)))
+	for _, r := range regs {
+		fmt.Printf("  %s  %s\n", s.Red("REGRESSED"), r)
+	}
 }
 
 func printEval(rep eval.Report, saved map[int]string) {
