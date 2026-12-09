@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 // Call invokes one tool and prints its result. Arguments are given as key=value
@@ -35,7 +35,7 @@ func Call(args []string) int {
 	defer cancel()
 
 	opts.Headers = withAuth(ctx, target, opts.Headers)
-	client, err := mcp.Connect(ctx, target, opts)
+	client, err := mcpclient.Connect(ctx, target, opts)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		hintLogin(target, err)
@@ -49,7 +49,7 @@ func Call(args []string) int {
 		return 1
 	}
 
-	out := mcp.RenderResult(res)
+	out := mcpclient.RenderResult(res)
 	if res.IsError {
 		fmt.Fprintln(os.Stderr, out)
 		return 1

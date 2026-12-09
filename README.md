@@ -157,6 +157,27 @@ run the spec:
     - run: mctop test spec.yaml --report json
 ```
 
+## Use mctop from Go
+
+The `mcpclient` package connects to any MCP server mctop can reach (a command
+over stdio, or an HTTP URL) and lists or calls its tools.
+
+```go
+import "github.com/aloki-alok/mctop/mcpclient"
+
+c, err := mcpclient.Connect(ctx, "uvx mcp-server-time", mcpclient.Options{})
+if err != nil {
+	return err
+}
+defer c.Close()
+
+tools, _ := c.Tools(ctx)
+res, _ := c.Call(ctx, "get_current_time", map[string]any{"timezone": "UTC"})
+fmt.Println(mcpclient.RenderResult(res))
+```
+
+[`examples/library`](./examples/library/main.go) is a complete program.
+
 ## Examples
 
 The `examples/` directory has runnable specs and a small demo server you can

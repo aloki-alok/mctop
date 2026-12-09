@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/mcpclient"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -63,7 +63,7 @@ func TestRunFailsWhenAToolSchemaDrifts(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	c, err := mcp.Connect(ctx, ts.URL, mcp.Options{})
+	c, err := mcpclient.Connect(ctx, ts.URL, mcpclient.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

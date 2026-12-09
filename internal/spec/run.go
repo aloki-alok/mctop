@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aloki-alok/mctop/internal/mcp"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
 
 // Result is the outcome of one checked invariant.
@@ -19,7 +19,7 @@ type Result struct {
 // Run evaluates a spec against a connected client and returns one Result per
 // checked invariant, in order. It never returns early: a failure is recorded,
 // not thrown, so the report covers the whole contract.
-func Run(ctx context.Context, c *mcp.Client, s *Spec) []Result {
+func Run(ctx context.Context, c *mcpclient.Client, s *Spec) []Result {
 	var results []Result
 	results = append(results, checkTools(ctx, c, s.Expect.Tools)...)
 	results = append(results, checkSchemas(ctx, c, s.Expect.Schemas)...)
@@ -29,7 +29,7 @@ func Run(ctx context.Context, c *mcp.Client, s *Spec) []Result {
 	return results
 }
 
-func checkTools(ctx context.Context, c *mcp.Client, want []string) []Result {
+func checkTools(ctx context.Context, c *mcpclient.Client, want []string) []Result {
 	if len(want) == 0 {
 		return nil
 	}
@@ -52,7 +52,7 @@ func checkTools(ctx context.Context, c *mcp.Client, want []string) []Result {
 	return results
 }
 
-func checkSchemas(ctx context.Context, c *mcp.Client, want map[string]any) []Result {
+func checkSchemas(ctx context.Context, c *mcpclient.Client, want map[string]any) []Result {
 	if len(want) == 0 {
 		return nil
 	}
@@ -89,14 +89,14 @@ func checkSchemas(ctx context.Context, c *mcp.Client, want map[string]any) []Res
 	return results
 }
 
-func runCall(ctx context.Context, c *mcp.Client, call Call) Result {
+func runCall(ctx context.Context, c *mcpclient.Client, call Call) Result {
 	name := "call " + call.Tool
 	res, err := c.Call(ctx, call.Tool, call.Args)
 	if err != nil {
 		return Result{Name: name, Pass: false, Detail: "call failed: " + err.Error()}
 	}
 
-	output := mcp.RenderContent(res.Content)
+	output := mcpclient.RenderContent(res.Content)
 	wantNoError := call.Assert.NotError == nil || *call.Assert.NotError
 	switch {
 	case wantNoError && res.IsError:
