@@ -21,11 +21,36 @@ type Run struct {
 	Model      string        `json:"model"`
 	Index      int           `json:"index"`
 	Pass       bool          `json:"pass"`
-	Reason     string        `json:"reason,omitempty"`
+	Failure    *Failure      `json:"failure,omitempty"`
 	Steps      int           `json:"steps"`
 	Usage      Usage         `json:"usage"`
 	Duration   time.Duration `json:"duration_ns"`
 	Transcript []Message     `json:"transcript"`
+}
+
+type FailKind string
+
+const (
+	WrongTool    FailKind = "wrong tool"
+	BadArguments FailKind = "bad arguments"
+	GaveUp       FailKind = "gave up"
+	WrongAnswer  FailKind = "wrong answer"
+	StepLimit    FailKind = "step limit"
+	Errored      FailKind = "error"
+)
+
+type Failure struct {
+	Kind   FailKind `json:"kind"`
+	Step   int      `json:"step"`
+	Detail string   `json:"detail"`
+}
+
+type attempt struct {
+	step    int
+	tool    string
+	known   bool
+	isError bool
+	result  string
 }
 
 var unsafeToolChars = regexp.MustCompile(`[^a-zA-Z0-9_-]`)
@@ -62,21 +87,20 @@ func RunTask(ctx context.Context, srv Server, model Model, task Task, index int)
 }
 
 func runTask(ctx context.Context, srv Server, model Model, task Task, run Run) Run {
-
 	tools, err := srv.Tools(ctx)
 	if err != nil {
-		run.Reason = "list tools: " + err.Error()
+		run.Failure = &Failure{Kind: Errored, Detail: "list tools: " + err.Error()}
 		return run
 	}
 	defs, toMCP := toolDefs(tools)
 
 	run.Transcript = []Message{{Role: RoleUser, Text: task.Prompt}}
-	succeeded := map[string]bool{}
+	var attempts []attempt
 	for run.Steps < task.MaxSteps {
 		run.Steps++
 		turn, err := model.Next(ctx, run.Transcript, defs)
 		if err != nil {
-			run.Reason = "model error: " + err.Error()
+			run.Failure = &Failure{Kind: Errored, Step: run.Steps, Detail: "model error: " + err.Error()}
 			return run
 		}
 		run.Usage.InputTokens += turn.Usage.InputTokens
@@ -84,25 +108,27 @@ func runTask(ctx context.Context, srv Server, model Model, task Task, run Run) R
 		run.Transcript = append(run.Transcript, Message{Role: RoleAssistant, Text: turn.Text, Calls: turn.Calls})
 
 		if len(turn.Calls) == 0 {
-			run.Pass, run.Reason = judge(task.Expect, succeeded, turn.Text)
+			run.Failure = judge(task.Expect, attempts, turn.Text, run.Steps)
+			run.Pass = run.Failure == nil
 			return run
 		}
 		for _, call := range turn.Calls {
-			result := callTool(ctx, srv, toMCP, call)
-			if !result.IsError {
-				succeeded[toMCP[call.Name]] = true
+			name, known := toMCP[call.Name]
+			if !known {
+				name = call.Name
 			}
+			result := callTool(ctx, srv, name, known, call)
+			attempts = append(attempts, attempt{step: run.Steps, tool: name, known: known, isError: result.IsError, result: result.Text})
 			run.Transcript = append(run.Transcript, result)
 		}
 	}
-	run.Reason = fmt.Sprintf("no final answer within %d steps", task.MaxSteps)
+	run.Failure = &Failure{Kind: StepLimit, Step: run.Steps, Detail: fmt.Sprintf("no final answer within %d steps", task.MaxSteps)}
 	return run
 }
 
-func callTool(ctx context.Context, srv Server, toMCP map[string]string, call ToolCall) Message {
+func callTool(ctx context.Context, srv Server, name string, known bool, call ToolCall) Message {
 	msg := Message{Role: RoleTool, CallID: call.ID}
-	name, ok := toMCP[call.Name]
-	if !ok {
+	if !known {
 		msg.Text, msg.IsError = fmt.Sprintf("unknown tool %q", call.Name), true
 		return msg
 	}
@@ -115,14 +141,55 @@ func callTool(ctx context.Context, srv Server, toMCP map[string]string, call Too
 	return msg
 }
 
-func judge(want Expect, succeeded map[string]bool, answer string) (bool, string) {
+func judge(want Expect, attempts []attempt, answer string, finalStep int) *Failure {
+	required := map[string]bool{}
 	for _, tool := range want.Tools {
-		if !succeeded[tool] {
-			return false, fmt.Sprintf("never called %s successfully", tool)
+		required[tool] = true
+	}
+	succeeded := map[string]bool{}
+	tried := map[string]bool{}
+	for _, a := range attempts {
+		tried[a.tool] = true
+		if !a.isError {
+			succeeded[a.tool] = true
 		}
 	}
-	if want.AnswerContains != "" && !strings.Contains(strings.ToLower(answer), strings.ToLower(want.AnswerContains)) {
-		return false, fmt.Sprintf("answer does not contain %q", want.AnswerContains)
+
+	for _, tool := range want.Tools {
+		if succeeded[tool] {
+			continue
+		}
+		if tried[tool] {
+			for _, a := range attempts {
+				if a.tool == tool && a.isError {
+					return &Failure{Kind: BadArguments, Step: a.step, Detail: fmt.Sprintf("%s failed: %s", tool, firstLine(a.result))}
+				}
+			}
+		}
+		for _, a := range attempts {
+			if required[a.tool] {
+				continue
+			}
+			detail := fmt.Sprintf("called %s instead of %s", a.tool, tool)
+			if !a.known {
+				detail = fmt.Sprintf("called %s, which the server does not have, instead of %s", a.tool, tool)
+			}
+			return &Failure{Kind: WrongTool, Step: a.step, Detail: detail}
+		}
+		return &Failure{Kind: GaveUp, Step: finalStep, Detail: fmt.Sprintf("answered without calling %s", tool)}
 	}
-	return true, ""
+
+	if want.AnswerContains != "" && !strings.Contains(strings.ToLower(answer), strings.ToLower(want.AnswerContains)) {
+		return &Failure{Kind: WrongAnswer, Step: finalStep, Detail: fmt.Sprintf("answer does not contain %q", want.AnswerContains)}
+	}
+	return nil
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	const max = 160
+	if len(line) > max {
+		line = line[:max] + "..."
+	}
+	return line
 }
