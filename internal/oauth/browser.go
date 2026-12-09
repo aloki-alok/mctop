@@ -39,7 +39,7 @@ func awaitCode(ctx context.Context, listener net.Listener, state, authURL string
 		finish(w, "Logged in. You can close this tab and return to the terminal.")
 		done <- result{code: q.Get("code")}
 	})}
-	go srv.Serve(listener)
+	go func() { _ = srv.Serve(listener) }()
 
 	fmt.Println("Opening your browser to log in. If it does not open, visit:")
 	fmt.Println("  " + authURL)
