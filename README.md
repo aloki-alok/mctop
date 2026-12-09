@@ -157,6 +157,49 @@ run the spec:
     - run: mctop test spec.yaml --report json
 ```
 
+## Measuring how often agents succeed
+
+`mctop test` proves the server answers. `mctop eval` proves an agent can use it.
+Write tasks in plain language, say what success looks like, and mctop runs a
+real model against your server several times per task.
+
+```yaml
+server:
+  url: "http://localhost:8080/mcp"
+runs: 5
+tasks:
+  - name: add
+    prompt: "What is 1234 + 4321? Use a tool to work it out."
+    expect:
+      tools: [add]              # each must be called without an error
+      answer_contains: "5555"   # the final answer must say this
+```
+
+Against the bundled demo server and [`examples/tasks.yaml`](./examples/tasks.yaml),
+a small local model (Qwen2.5 0.5B on llama.cpp) gives:
+
+```
+$ OPENAI_BASE_URL=http://localhost:8081/v1 mctop eval examples/tasks.yaml --model openai:qwen2.5-0.5b
+
+task           model                passed  rate  95% range
+add            openai:qwen2.5-0.5b  5/5     100%  57-100%
+echo           openai:qwen2.5-0.5b  5/5     100%  57-100%
+add-then-echo  openai:qwen2.5-0.5b  3/5      60%  23-88%
+  FAIL  add-then-echo  openai:qwen2.5-0.5b run 1: never called echo successfully
+  FAIL  add-then-echo  openai:qwen2.5-0.5b run 3: never called echo successfully
+```
+
+The range is a 95% confidence interval for the true pass rate, so you can tell
+a real change from luck. More runs narrow it.
+
+- `openai:<model>` works with any OpenAI-compatible API. It reads
+  `OPENAI_API_KEY`, and `OPENAI_BASE_URL` points it at OpenRouter, Ollama,
+  llama.cpp, or another provider.
+- `anthropic:<model>` reads `ANTHROPIC_API_KEY`.
+- Pass `--model` more than once to compare models.
+- `--runs N` overrides the file. `--report json` prints every run with its
+  transcript.
+
 ## Use mctop from Go
 
 The `mcpclient` package connects to any MCP server mctop can reach (a command
