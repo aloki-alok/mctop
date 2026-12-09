@@ -5,11 +5,8 @@ import (
 	"os"
 )
 
-// defaultRecordPath is where a recording lands when -o is not given.
 const defaultRecordPath = "mctop.spec.yaml"
 
-// Record opens the TUI against a target and captures the session's tool calls
-// into a spec file for mctop test.
 func Record(args []string) int {
 	path := defaultRecordPath
 	var rest []string
@@ -30,9 +27,6 @@ func Record(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: mctop record <target> [-o spec.yaml]")
 		return 2
 	}
-	// Refuse to clobber an existing spec up front, not after the user has done a
-	// whole session: a hand-sharpened contract is exactly the file this would
-	// silently destroy.
 	if _, err := os.Stat(path); err == nil {
 		fmt.Fprintf(os.Stderr, "mctop: %s already exists; pick another with -o\n", path)
 		return 2

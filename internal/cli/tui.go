@@ -15,14 +15,10 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-// TUI connects to a target and opens the interactive browser. It is what a bare
-// "mctop <target>" runs.
 func TUI(args []string) int {
 	return runTUI(args, "")
 }
 
-// runTUI opens the interactive browser, recording the session's tool calls into
-// a spec at recordPath when one is given.
 func runTUI(args []string, recordPath string) int {
 	opts, rest, err := extractConn(args)
 	if err != nil {
@@ -35,26 +31,16 @@ func runTUI(args []string, recordPath string) int {
 	}
 	target := strings.Join(rest, " ")
 
-	// The recorder sees only the headers the user passed, captured before the
-	// token cache injects an Authorization header: a cached OAuth token is this
-	// machine's session, not part of the server's contract.
 	var rec *spec.Recorder
 	if recordPath != "" {
 		rec = spec.NewRecorder(target, opts.Headers, opts.SSE)
 	}
 
-	// ctx lives for the whole session and owns in-session calls, so it is only
-	// cancelled when the program exits.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	opts.Headers = withAuth(ctx, target, opts.Headers)
 
-	// Bound the initial connect by wall clock. The SDK's transports detach the
-	// context handed to Connect (so a live session survives a connect deadline),
-	// which also means a stalled handshake does not honor that deadline and would
-	// otherwise freeze the TUI forever (the DESIGN's cardinal failure). Race the
-	// connect against a timer and bail with an error instead.
 	fmt.Fprintf(os.Stderr, "connecting to %s ...\n", target)
 	type dialResult struct {
 		client *mcpclient.Client
@@ -81,8 +67,6 @@ func runTUI(args []string, recordPath string) int {
 	}
 	defer client.Close()
 
-	// Only request resources and prompts when the server advertises them: asking
-	// a server that does not can return an error that closes the session.
 	loadCtx, loadCancel := context.WithTimeout(ctx, dialTimeout)
 	tools, err := client.Tools(loadCtx)
 	var resources []*sdk.Resource

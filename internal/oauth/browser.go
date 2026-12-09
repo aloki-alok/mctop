@@ -10,9 +10,6 @@ import (
 	"time"
 )
 
-// awaitCode serves the one redirect the authorization server makes back to us:
-// it opens the user's browser at authURL, waits for the /callback request, and
-// returns the authorization code once state is confirmed.
 func awaitCode(ctx context.Context, listener net.Listener, state, authURL string) (string, error) {
 	type result struct {
 		code string
@@ -50,8 +47,6 @@ func awaitCode(ctx context.Context, listener net.Listener, state, authURL string
 		srv.Close()
 		return "", ctx.Err()
 	case res := <-done:
-		// Shut down gracefully so the success page finishes sending before the
-		// process exits, rather than the browser seeing a dropped connection.
 		shutCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutCtx)
@@ -67,8 +62,6 @@ func finish(w http.ResponseWriter, msg string) {
 	}
 }
 
-// openBrowser tries to open url in the default browser, ignoring failure since
-// awaitCode also prints the url for manual use.
 func openBrowser(url string) {
 	var cmd string
 	var args []string

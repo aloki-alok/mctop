@@ -11,9 +11,6 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// TestTraceOverStreamableHTTP is the load-bearing check for the trace feature:
-// wrapping the transport in a LoggingTransport must not break a real multi-call
-// streamable-HTTP session, and every frame must land in the recorder.
 func TestTraceOverStreamableHTTP(t *testing.T) {
 	srv := sdk.NewServer(&sdk.Implementation{Name: "test", Version: "1"}, nil)
 	sdk.AddTool(srv, &sdk.Tool{Name: "ping", Description: "reply ok"},

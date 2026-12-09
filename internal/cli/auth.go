@@ -9,10 +9,6 @@ import (
 	"github.com/aloki-alok/mctop/internal/oauth"
 )
 
-// withAuth adds a cached OAuth bearer token to the headers for an http(s)
-// target, unless the caller already set Authorization. A missing login is not
-// an error: the request proceeds and the server decides, so unauthenticated
-// servers keep working.
 func withAuth(ctx context.Context, target string, headers map[string]string) map[string]string {
 	if !isHTTP(target) || hasAuthorization(headers) {
 		return headers
@@ -35,8 +31,6 @@ func withAuth(ctx context.Context, target string, headers map[string]string) map
 	return headers
 }
 
-// hintLogin nudges the user toward logging in when an http target rejects the
-// request and no token was attached.
 func hintLogin(target string, err error) {
 	if !isHTTP(target) || hasLogin(target) {
 		return

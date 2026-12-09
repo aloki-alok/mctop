@@ -1,5 +1,3 @@
-// Command mctop is a terminal client for MCP servers: explore a server in a
-// TUI, script it headless, or assert its contract in CI. See DESIGN.md.
 package main
 
 import (
@@ -12,7 +10,6 @@ import (
 	"github.com/aloki-alok/mctop/internal/ui"
 )
 
-// version is overridden at release time via -ldflags.
 var version = "0.0.0-dev"
 
 func main() {
@@ -20,9 +17,6 @@ func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
-// resolveVersion prefers the release ldflags value, then the module version Go
-// embeds in a `go install ...@vX.Y.Z` build, so those builds report their real
-// version instead of 0.0.0-dev.
 func resolveVersion() string {
 	if version != "0.0.0-dev" {
 		return version
@@ -63,13 +57,10 @@ func run(args []string) int {
 	case "eval":
 		return cli.Eval(args[1:])
 	default:
-		// A bare http(s):// URL or spawn command opens the interactive TUI.
 		return cli.TUI(args)
 	}
 }
 
-// welcome is the friendly first-run screen for a bare invocation: the wordmark
-// and a short quickstart, rather than a wall of usage.
 func welcome(w *os.File) {
 	s := ui.For(w)
 	fmt.Fprintln(w, s.Banner())
@@ -82,8 +73,6 @@ func welcome(w *os.File) {
 	fmt.Fprintf(w, "\nrun %s for all commands.\n", s.Bold("mctop help"))
 }
 
-// quickstart renders one aligned "command  description" row, padding on the
-// plain command so ANSI codes never throw off the column.
 func quickstart(s ui.Style, command, desc string) string {
 	const width = 30
 	gap := width - len(command)

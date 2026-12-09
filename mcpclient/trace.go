@@ -25,10 +25,6 @@ const (
 	Failed                    // a read or write error
 )
 
-// recorder is the io.Writer handed to the SDK's LoggingTransport. The transport
-// writes one "write: {json}" or "read: {json}" line per message; the recorder
-// parses those into frames. It keeps only the most recent maxFrames so a long
-// session cannot grow without bound.
 type recorder struct {
 	mu     sync.Mutex
 	frames []Frame

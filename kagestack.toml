@@ -1,0 +1,4 @@
+# ks ci runs these in order, then ks check.
+[commands]
+lint = ["go vet ./..."]
+test = ["go test -race ./..."]

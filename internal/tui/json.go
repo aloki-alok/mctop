@@ -15,23 +15,19 @@ import (
 )
 
 var (
-	jNum = lipgloss.NewStyle().Foreground(lipgloss.Color("173")) // soft amber
-	jLit = lipgloss.NewStyle().Foreground(lipgloss.Color("103")) // muted blue-grey
+	jNum = lipgloss.NewStyle().Foreground(lipgloss.Color("173"))
+	jLit = lipgloss.NewStyle().Foreground(lipgloss.Color("103"))
 
 	reStr = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
 	reLit = regexp.MustCompile(`\b(?:true|false|null)\b`)
 	reNum = regexp.MustCompile(`-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?`)
 )
 
-// object is a JSON object that remembers its key order, which json.Unmarshal into
-// a map would lose. Column and row order follow the original payload.
 type object struct {
 	keys []string
 	vals map[string]any
 }
 
-// decodeOrdered parses one JSON value, preserving object key order. Scalars come
-// back as string, json.Number, bool, or nil; objects as *object; arrays as []any.
 func decodeOrdered(raw string) (any, error) {
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.UseNumber()
@@ -52,7 +48,7 @@ func readValue(dec *json.Decoder) (any, error) {
 	}
 	delim, ok := t.(json.Delim)
 	if !ok {
-		return t, nil // string, json.Number, bool, or nil
+		return t, nil
 	}
 	switch delim {
 	case '{':
@@ -70,7 +66,7 @@ func readValue(dec *json.Decoder) (any, error) {
 			o.keys = append(o.keys, key)
 			o.vals[key] = val
 		}
-		_, err = dec.Token() // closing }
+		_, err = dec.Token()
 		return o, err
 	case '[':
 		var arr []any
@@ -81,13 +77,12 @@ func readValue(dec *json.Decoder) (any, error) {
 			}
 			arr = append(arr, val)
 		}
-		_, err = dec.Token() // closing ]
+		_, err = dec.Token()
 		return arr, err
 	}
 	return t, nil
 }
 
-// cell kinds drive both alignment and color.
 const (
 	kEmpty = iota
 	kStr
@@ -134,9 +129,6 @@ func styleCell(text string, kind int) string {
 	}
 }
 
-// asObjectRows returns the records of an array whose every element is an object,
-// or nil when the value is not such an array. It is what makes a result
-// row-navigable on the result screen.
 func asObjectRows(v any) []*object {
 	arr, ok := v.([]any)
 	if !ok || len(arr) == 0 {
@@ -153,10 +145,6 @@ func asObjectRows(v any) []*object {
 	return rows
 }
 
-// detectRows finds the navigable record set in a result. A bare array of objects
-// is the records directly; an envelope object (the common {status, total, data:
-// [...]} shape) is navigable when exactly one of its fields is an array of
-// objects, with the remaining fields shown as a summary above the table.
 func detectRows(v any) (rows []*object, envelope *object, key string) {
 	if r := asObjectRows(v); r != nil {
 		return r, nil, ""
@@ -178,7 +166,6 @@ func detectRows(v any) (rows []*object, envelope *object, key string) {
 	return rows, o, key
 }
 
-// without returns a copy of the object with one key removed, preserving order.
 func (o *object) without(key string) *object {
 	n := &object{vals: map[string]any{}}
 	for _, k := range o.keys {
@@ -191,9 +178,6 @@ func (o *object) without(key string) *object {
 	return n
 }
 
-// renderTable lays an array of objects out as columns. It declines (ok=false)
-// when the array is empty, holds non-objects, or cannot be made to fit, so the
-// caller falls back to indented JSON.
 func renderTable(arr []any, width, selected int) (string, bool) {
 	rows := asObjectRows(arr)
 	if rows == nil {
@@ -202,9 +186,6 @@ func renderTable(arr []any, width, selected int) (string, bool) {
 	return renderObjectTable(rows, width, selected)
 }
 
-// renderObjectTable draws the records as a table. When selected is non-negative
-// it adds a left marker gutter and points the accent bar at that row, which is
-// how the result screen highlights the row under the cursor.
 func renderObjectTable(rows []*object, width, selected int) (string, bool) {
 	const maxTableRows = 1000
 	extra := 0
@@ -217,8 +198,6 @@ func renderObjectTable(rows []*object, width, selected int) (string, bool) {
 	if len(cols) == 0 {
 		return "", false
 	}
-	// A wide record has too many columns to show readably; keep a scannable few
-	// and point at the row detail for the rest.
 	hidden := 0
 	if maxCols := clamp(width/18, 2, 8); len(cols) > maxCols {
 		hidden = len(cols) - maxCols
@@ -256,9 +235,8 @@ func renderObjectTable(rows []*object, width, selected int) (string, bool) {
 		}
 		numeric[j] = num && hasVal
 	}
-	numeric[0] = true // the index column
+	numeric[0] = true
 
-	// Reserve a left gutter for the selection marker when a row is highlighted.
 	markerW := 0
 	if selected >= 0 {
 		markerW = 2
@@ -289,7 +267,6 @@ func renderObjectTable(rows []*object, width, selected int) (string, bool) {
 			texts[j] = grid[i][j].text
 			kinds[j] = grid[i][j].kind
 		}
-		// the index column reads as a quiet gutter, not data
 		kinds[0] = kEmpty
 		b.WriteString(mark(i) + renderRowCells(texts, kinds, colW, numeric))
 		if i < len(rows)-1 {
@@ -313,10 +290,6 @@ func renderObjectTable(rows []*object, width, selected int) (string, bool) {
 	return b.String(), true
 }
 
-// pickColumns keeps n of cols when a record is too wide to show whole,
-// preferring the fields that identify a row (ids, then names, status, dates)
-// over the rest. The survivors keep their declared order; the heuristic only
-// decides which ones make the cut.
 func pickColumns(cols []string, n int) []string {
 	if len(cols) <= n {
 		return cols
@@ -337,8 +310,6 @@ func pickColumns(cols []string, n int) []string {
 	return out
 }
 
-// columnRank orders field names by how well they identify a record. Ties keep
-// their declared order via the stable sort in pickColumns.
 func columnRank(name string) int {
 	l := strings.ToLower(name)
 	switch {
@@ -357,7 +328,6 @@ func columnRank(name string) int {
 	}
 }
 
-// orderedColumns is the union of the rows' keys in first-seen order.
 func orderedColumns(rows []*object) []string {
 	var cols []string
 	seen := map[string]bool{}
@@ -372,9 +342,6 @@ func orderedColumns(rows []*object) []string {
 	return cols
 }
 
-// fitColumns shrinks the widest columns (capping any single column at 40) until
-// the row fits the width, truncating cells later. It returns false if the row
-// cannot fit even with every column at the minimum.
 func fitColumns(colW []int, width int) bool {
 	const cap, min = 40, 3
 	for i := range colW {
@@ -419,8 +386,6 @@ func renderRowCells(texts []string, kinds []int, colW []int, numeric []bool) str
 	return strings.Join(cells, "  ")
 }
 
-// renderHeader styles the column titles in one accent style, aligned the same
-// way as their data cells.
 func renderHeader(texts []string, colW []int, numeric []bool) string {
 	cells := make([]string, len(texts))
 	for j := range texts {
@@ -435,8 +400,6 @@ func renderHeader(texts []string, colW []int, numeric []bool) string {
 	return strings.Join(cells, "  ")
 }
 
-// compact renders any decoded value back to minified JSON for a table cell that
-// holds nested data.
 func compact(v any) string {
 	switch x := v.(type) {
 	case *object:
@@ -491,8 +454,6 @@ func ellipsize(s string, w int) string {
 	return string(r[:w-1]) + "…"
 }
 
-// indentJSON indents a JSON payload and lightly colors keys, strings, numbers,
-// and literals: the fallback for nested data that no flat layout fits.
 func indentJSON(raw string) (string, bool) {
 	var buf bytes.Buffer
 	if err := json.Indent(&buf, []byte(raw), "", "  "); err != nil {
@@ -505,9 +466,6 @@ func indentJSON(raw string) (string, bool) {
 	return strings.Join(lines, "\n"), true
 }
 
-// colorJSONLine colors one line of indented JSON. A line that opens with a
-// quoted string immediately followed by a colon is an object key; everything
-// else is treated as a value.
 func colorJSONLine(line string) string {
 	indent := line[:len(line)-len(strings.TrimLeft(line, " "))]
 	rest := line[len(indent):]
@@ -522,8 +480,6 @@ func colorJSONLine(line string) string {
 	return indent + colorJSONValue(rest)
 }
 
-// colorJSONValue colors the value portion of a line, walking string tokens whole
-// so their contents are never recolored as scalars.
 func colorJSONValue(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); {
@@ -545,9 +501,6 @@ func colorJSONValue(s string) string {
 	return b.String()
 }
 
-// colorJSONScalars colors numbers and literals in a chunk that contains no
-// strings. Numbers run first because literals carry no digits, so coloring them
-// afterward cannot corrupt the escape codes the numbers introduced.
 func colorJSONScalars(s string) string {
 	s = reNum.ReplaceAllStringFunc(s, func(m string) string { return jNum.Render(m) })
 	s = reLit.ReplaceAllStringFunc(s, func(m string) string { return jLit.Render(m) })

@@ -8,8 +8,6 @@ import (
 	"github.com/aloki-alok/mctop/internal/oauth"
 )
 
-// Login runs the OAuth flow for an http(s) MCP server and caches the token so
-// later commands authenticate automatically.
 func Login(args []string) int {
 	if len(args) != 1 || !isHTTP(args[0]) {
 		fmt.Fprintln(os.Stderr, "usage: mctop login <http(s) url>")
@@ -33,7 +31,6 @@ func Login(args []string) int {
 	return 0
 }
 
-// Logout forgets the cached token for a server.
 func Logout(args []string) int {
 	if len(args) != 1 {
 		fmt.Fprintln(os.Stderr, "usage: mctop logout <http(s) url>")

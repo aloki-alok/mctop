@@ -10,8 +10,6 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// TestConnectOverSSE checks that the SSE option dials the legacy HTTP+SSE
-// transport and runs a real list-and-call against a server that speaks it.
 func TestConnectOverSSE(t *testing.T) {
 	srv := sdk.NewServer(&sdk.Implementation{Name: "test", Version: "1"}, nil)
 	sdk.AddTool(srv, &sdk.Tool{Name: "ping", Description: "reply ok"},

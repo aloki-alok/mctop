@@ -9,8 +9,6 @@ import (
 	"github.com/aloki-alok/mctop/internal/upgrade"
 )
 
-// Upgrade replaces the running binary with the latest release. version is this
-// build's version, used to skip the download when already current.
 func Upgrade(version string) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

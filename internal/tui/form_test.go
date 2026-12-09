@@ -1,7 +1,11 @@
 package tui
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -174,5 +178,38 @@ func TestResultMsgSwitchesToResult(t *testing.T) {
 	got := next.(model)
 	if got.screen != result || got.output != "12:00" {
 		t.Fatalf("result msg should show result, screen=%v output=%q", got.screen, got.output)
+	}
+}
+
+func TestWhitespaceRequiredFieldIsMissingAndNotSent(t *testing.T) {
+	m := model{width: 80}.openForm(toolWithArgs())
+	for i := range m.inputs {
+		m.inputs[i].input.SetValue("   ")
+	}
+
+	if _, missing := m.firstMissingRequired(); !missing {
+		t.Fatal("a whitespace-only required field should count as missing")
+	}
+	if args := collectArgs(m.inputs); len(args) != 0 {
+		t.Fatalf("whitespace-only fields should not be sent, got %v", args)
+	}
+	if args := collectStringArgs(m.inputs); len(args) != 0 {
+		t.Fatalf("whitespace-only prompt fields should not be sent, got %v", args)
+	}
+}
+
+func TestWrapPlainFitsStyledText(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+
+	styled := jNum.Render(strings.Repeat("7", 30))
+	for _, line := range strings.Split(wrapPlain(styled, 10), "\n") {
+		if w := lipgloss.Width(line); w > 10 {
+			t.Fatalf("line is %d columns wide, want at most 10: %q", w, line)
+		}
+	}
+	if got := stripANSI(wrapPlain(styled, 10)); got != strings.Repeat("7", 10)+"\n"+strings.Repeat("7", 10)+"\n"+strings.Repeat("7", 10) {
+		t.Fatalf("wrapped text lost characters: %q", got)
 	}
 }

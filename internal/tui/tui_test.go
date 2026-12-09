@@ -39,7 +39,7 @@ func TestCursorMovesAndClamps(t *testing.T) {
 	if m.cursor != 1 {
 		t.Fatalf("down: want cursor 1, got %d", m.cursor)
 	}
-	m, _ = send(m, key("down")) // already at last of two tools
+	m, _ = send(m, key("down"))
 	if m.cursor != 1 {
 		t.Fatalf("down clamp: want cursor 1, got %d", m.cursor)
 	}
@@ -50,7 +50,7 @@ func TestCursorMovesAndClamps(t *testing.T) {
 }
 
 func TestJumpTopBottom(t *testing.T) {
-	m := testModel() // two tools
+	m := testModel()
 	m, _ = send(m, key("G"))
 	if m.cursor != 1 {
 		t.Fatalf("G should jump to last item, got %d", m.cursor)
@@ -160,8 +160,6 @@ func TestVimOffDisablesMotions(t *testing.T) {
 }
 
 func TestResultBodyNeverExceedsWidth(t *testing.T) {
-	// A nested object with a very long string value takes the indented path,
-	// which does not wrap; fitResult must still keep every line within width.
 	m := model{screen: result, width: 40, height: 24}
 	m.vp = viewport.New(40, 10)
 	m.output = `{"a":{"x":"` + strings.Repeat("z", 600) + `"}}`
@@ -204,7 +202,7 @@ func TestLargePayloadSkipsStructuredLayout(t *testing.T) {
 }
 
 func TestSearchFilters(t *testing.T) {
-	m := testModel() // tools: alpha, beta
+	m := testModel()
 	m, _ = send(m, key("/"))
 	if !m.searching {
 		t.Fatal("/ should start searching")

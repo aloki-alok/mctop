@@ -1,6 +1,3 @@
-// Package tui is mctop's interactive terminal client: connect to a server and
-// move through it step by step, browse what it exposes, fill a tool's arguments,
-// run it, and read the result, without leaving the keyboard.
 package tui
 
 import (
@@ -19,9 +16,6 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-// chromeHeight is the lines the header (2) and footer (2) occupy, reserved from
-// the body so panes fill the rest of the terminal and the footer pins to the
-// bottom.
 const chromeHeight = 4
 
 type section int
@@ -36,8 +30,6 @@ func (s section) String() string {
 	return [...]string{"tools", "resources", "prompts"}[s]
 }
 
-// screen is which view is active: the browser, a tool's argument form, or a
-// call's result.
 type screen int
 
 const (
@@ -47,8 +39,8 @@ const (
 )
 
 var (
-	colAccent = lipgloss.Color("141") // iris
-	colBorder = lipgloss.Color("238") // hairline divider
+	colAccent = lipgloss.Color("141")
+	colBorder = lipgloss.Color("238")
 	colGreen  = lipgloss.Color("114")
 	colRed    = lipgloss.Color("203")
 
@@ -67,11 +59,6 @@ func newSpinner() spinner.Model {
 	return s
 }
 
-// model holds the connected session and the state of whichever screen is
-// active: the browse cursor, the open form, and the last result.
-// CallHook observes each completed tool call (recording, for now). It runs on
-// a background command goroutine, so implementations must be safe for
-// concurrent use.
 type CallHook func(tool string, args map[string]any, isError bool)
 
 type model struct {
@@ -81,60 +68,51 @@ type model struct {
 	tools     []*sdk.Tool
 	resources []*sdk.Resource
 	prompts   []*sdk.Prompt
-	onCall    CallHook // nil when nothing observes calls
+	onCall    CallHook
 
 	screen    screen
 	section   section
-	cursor    int // position within the active section's visible (filtered) items
+	cursor    int
 	query     string
 	searching bool
 	showHelp  bool
-	showTrace bool // the protocol trace overlay is open over whichever screen is active
-	vim       bool // when on, the hjkl-family motions are active alongside the arrows
+	showTrace bool
+	vim       bool
 
 	width, height int
 
-	// form and result state, populated when those screens are active. At most
-	// one of formTool and formPrompt is set; it is what the form runs on enter
-	// and what e re-edits from the result screen.
 	formTool    *sdk.Tool
 	formPrompt  *sdk.Prompt
 	inputs      []formInput
 	focus       int
-	formMsg     string // a validation message shown under the form, e.g. a missing required field
+	formMsg     string
 	running     bool
 	resultTitle string
 	lastCmd     tea.Cmd
 	output      string
 	resultErr   error
 	elapsed     string
-	jsonView    bool      // result screen: show the raw form (JSON for data, source for a doc) instead of the rendered view
-	doc         bool      // result screen: the output is a resource or prompt body, rendered as markdown
-	rows        []*object // result screen: the records when the payload is a table, enabling row navigation
-	rowEnvelope *object   // the wrapping object when the records are nested under one field, nil for a bare array
-	rowsKey     string    // the envelope field that holds the records, for the table's title
-	rowCursor   int       // selected record in the table
-	rowOpen     bool      // a single record is expanded into its own detail view
-	yankSeq     string    // OSC52 sequence to emit on the next render, cleared on the next key
+	jsonView    bool
+	doc         bool
+	rows        []*object
+	rowEnvelope *object
+	rowsKey     string
+	rowCursor   int
+	rowOpen     bool
+	yankSeq     string
 	vp          viewport.Model
-	traceVP     viewport.Model // scrolls the protocol trace overlay, kept apart from the result viewport
+	traceVP     viewport.Model
 	spin        spinner.Model
 }
 
-// dispatch starts an action (tool call, resource read, prompt render), showing
-// the result screen in a running state and remembering the command so r can
-// re-run it.
 func (m model) dispatch(title string, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 	m.running = true
 	m.resultTitle = title
 	m.lastCmd = cmd
 	m.screen = result
-	// Run the action and animate the spinner alongside it.
 	return m, tea.Batch(cmd, m.spin.Tick)
 }
 
-// New builds the model from an already-connected client and its loaded surface.
-// onCall may be nil.
 func New(ctx context.Context, server string, client *mcpclient.Client, tools []*sdk.Tool, resources []*sdk.Resource, prompts []*sdk.Prompt, onCall CallHook) tea.Model {
 	return model{ctx: ctx, server: server, client: client, tools: tools, resources: resources, prompts: prompts, onCall: onCall, vim: config.Load().Vim, vp: viewport.New(0, 0), traceVP: viewport.New(0, 0), spin: newSpinner()}
 }
@@ -156,8 +134,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.jsonView = false
 		m.doc = msg.doc
 		m.rows, m.rowEnvelope, m.rowsKey, m.rowCursor, m.rowOpen = nil, nil, "", 0, false
-		// A successful result whose records are an array of objects, bare or
-		// wrapped in an envelope, becomes row-navigable.
 		if msg.err == nil && len(msg.output) <= maxPrettyBytes {
 			if v, e := decodeOrdered(msg.output); e == nil {
 				m.rows, m.rowEnvelope, m.rowsKey = detectRows(v)
@@ -168,7 +144,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.vp.GotoTop()
 		return m, nil
 	case spinner.TickMsg:
-		// Keep the spinner turning only while an action is in flight.
 		if !m.running {
 			return m, nil
 		}
@@ -177,13 +152,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	// A yank rides along in one render frame; the next key clears it so the
-	// OSC52 sequence is emitted to the terminal exactly once.
 	if _, ok := msg.(tea.KeyMsg); ok {
 		m.yankSeq = ""
 	}
 
-	// The help overlay swallows the next keypress to dismiss itself.
 	if key, ok := msg.(tea.KeyMsg); ok && m.showHelp {
 		if key.String() == "ctrl+c" {
 			return m, tea.Quit
@@ -192,8 +164,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	// The trace overlay scrolls while open and closes on its own keys; any other
-	// key is fed to its viewport so the protocol log can be paged through.
 	if key, ok := msg.(tea.KeyMsg); ok && m.showTrace {
 		switch key.String() {
 		case "ctrl+c":
@@ -207,8 +177,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	// T opens the protocol trace over the browse or result screen. It is skipped
-	// while typing in the search box or a form so the key stays available there.
 	if key, ok := msg.(tea.KeyMsg); ok && key.String() == "T" && !m.searching && m.screen != form {
 		m.showTrace = true
 		m.traceVP.SetContent(m.traceBody())
@@ -235,8 +203,6 @@ func (m model) updateBrowse(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateSearch(key)
 	}
 	last := len(m.visibleItems()) - 1
-	// Vim motions are only live when vim mode is on; the arrow-key equivalents
-	// below always work.
 	if m.vim {
 		switch key.String() {
 		case "k":
@@ -294,8 +260,6 @@ func (m model) updateBrowse(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// toggleVim flips vim mode and persists the choice. The receiver is a pointer so
-// the caller's model sees the new state; persistence is best-effort.
 func (m *model) toggleVim() {
 	m.vim = !m.vim
 	_ = config.Save(config.Config{Vim: m.vim})
@@ -314,8 +278,6 @@ func clamp(v, lo, hi int) int {
 	}
 }
 
-// updateSearch handles keys while the search box is active: typing refines the
-// query, arrows move within the matches, enter opens the match, esc cancels.
 func (m model) updateSearch(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch key.String() {
 	case "ctrl+c":
@@ -345,8 +307,6 @@ func (m model) updateSearch(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// open acts on the selected item: a tool opens its argument form, a resource is
-// read, and a prompt is rendered — via its own argument form when it takes any.
 func (m model) open() (tea.Model, tea.Cmd) {
 	i := m.selected()
 	if i < 0 {
@@ -369,10 +329,6 @@ func (m model) open() (tea.Model, tea.Cmd) {
 	}
 }
 
-// visibleItems is the indices of the active section's items matching the search
-// query, or all of them when the query is empty. The query matches an item's
-// name and its description, since a user often recalls what a tool does rather
-// than its exact name.
 func (m model) visibleItems() []int {
 	q := strings.ToLower(m.query)
 	var idx []int
@@ -384,8 +340,6 @@ func (m model) visibleItems() []int {
 	return idx
 }
 
-// itemHaystack is the lower-cased text a search query is matched against: the
-// item's label plus its description.
 func (m model) itemHaystack(s section, i int) string {
 	switch s {
 	case secTools:
@@ -399,8 +353,6 @@ func (m model) itemHaystack(s section, i int) string {
 	}
 }
 
-// selected returns the real item index under the cursor, or -1 when nothing is
-// visible.
 func (m model) selected() int {
 	vis := m.visibleItems()
 	if m.cursor >= len(vis) {
@@ -424,8 +376,6 @@ func (m model) View() string {
 	if m.width == 0 || m.height == 0 {
 		return ""
 	}
-	// A pending yank is prefixed to the frame so the OSC52 sequence is written
-	// through bubbletea's own output rather than racing it on stdout.
 	return m.yankSeq + m.screenView()
 }
 
@@ -446,7 +396,6 @@ func (m model) screenView() string {
 	}
 }
 
-// helpView lists every keybind, the same in any screen.
 func (m model) helpView() string {
 	binds := [][2]string{
 		{"j / k   ↓ / ↑", "move up and down"},
@@ -478,7 +427,6 @@ func (m model) helpView() string {
 	return m.layout(m.header("keys", dim.Render("help")), body, m.rule()+"\n"+dim.Render("  any key to close"))
 }
 
-// bodyHeight is the rows between the header and footer.
 func (m model) bodyHeight() int {
 	if h := m.height - chromeHeight; h > 0 {
 		return h
@@ -486,8 +434,6 @@ func (m model) bodyHeight() int {
 	return 1
 }
 
-// layout stacks the two-line header, the body, and the two-line footer so the
-// frame fills the terminal and the footer rests on the last row.
 func (m model) layout(header, body, footer string) string {
 	return header + "\n" + body + "\n" + footer
 }
@@ -509,7 +455,6 @@ func (m model) header(title, right string) string {
 	return m.spread(left, right+"  ") + "\n" + m.rule()
 }
 
-// spread places left and right text on one row, filling the middle.
 func (m model) spread(left, right string) string {
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
 	if gap < 1 {
@@ -537,8 +482,6 @@ func (m model) leftWidth() int {
 	return w
 }
 
-// leftPane is the section list, bounded to the body height with a hairline
-// divider on its right edge.
 func (m model) leftPane(height int) string {
 	return lipgloss.NewStyle().
 		Width(m.leftWidth()).
@@ -550,10 +493,8 @@ func (m model) leftPane(height int) string {
 		Render(m.sectionList(height))
 }
 
-// sectionList renders the three section headers and, under the active one, a
-// window of its items sized to fit the available rows.
 func (m model) sectionList(height int) string {
-	reserved := 3 // one line per section header
+	reserved := 3
 	if m.searching || m.query != "" {
 		reserved++
 	}
@@ -618,8 +559,6 @@ func (m model) itemLabel(s section, i int) string {
 	}
 }
 
-// rightPane shows the selected item's details, bounded to the body height and
-// wrapped to the remaining width.
 func (m model) rightPane(height, leftWidth int) string {
 	w := m.width - leftWidth - 3
 	if w < 8 {
@@ -632,8 +571,6 @@ func (m model) rightPane(height, leftWidth int) string {
 	return lipgloss.NewStyle().Width(w).Height(height).MaxHeight(height).Padding(1, 3).Render(content)
 }
 
-// sectionHelp explains the active section when it has nothing selected, so an
-// empty Resources or Prompts pane says what it is instead of looking broken.
 func (m model) sectionHelp() string {
 	switch m.section {
 	case secTools:
@@ -677,8 +614,6 @@ func (m model) toolDetail(t *sdk.Tool) string {
 	return b.String()
 }
 
-// argsDetail is the ARGUMENTS block of a details pane, shared by tools and
-// prompts. Empty when there are none.
 func argsDetail(args []Arg) string {
 	if len(args) == 0 {
 		return ""
@@ -720,8 +655,6 @@ func (m model) footerView() string {
 	return m.rule() + "\n" + m.spread(left, right+"  ")
 }
 
-// windowItems returns the slice of items visible around the cursor and the index
-// it starts at, so a long list scrolls to keep the cursor on screen.
 func windowItems(vis []int, cursor, rows int) (slice []int, top int) {
 	if rows <= 0 || len(vis) == 0 {
 		return nil, 0
@@ -739,7 +672,6 @@ func windowItems(vis []int, cursor, rows int) (slice []int, top int) {
 	return vis[top : top+rows], top
 }
 
-// truncate shortens s to w columns with an ellipsis, so list rows never wrap.
 func truncate(s string, w int) string {
 	if w <= 0 {
 		return ""

@@ -1,12 +1,10 @@
-# build output
 /mctop
 /dist/
 *.out
 *.test
 
-# editor / OS
 .DS_Store
 
-# local-only notes (internal "how", not shipped)
 CLAUDE.local.md
 .mctop/
+__pycache__/

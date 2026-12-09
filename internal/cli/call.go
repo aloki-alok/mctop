@@ -10,9 +10,6 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-// Call invokes one tool and prints its result. Arguments are given as key=value
-// pairs (each value parsed as JSON, falling back to a string) or as a single
-// --json object. A tool that reports an error exits non-zero.
 func Call(args []string) int {
 	opts, rest, err := extractConn(args)
 	if err != nil {

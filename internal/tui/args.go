@@ -8,21 +8,16 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Arg is one tool input parameter, flattened from the tool's JSON schema for
-// display in the details pane and the call form.
 type Arg struct {
 	Name     string
 	Type     string
 	Desc     string
 	Required bool
-	Enum     []string // allowed values, when the schema constrains them
-	Default  string   // the schema's default, rendered for display
-	Format   string   // a string format hint (e.g. date-time, uri, email)
+	Enum     []string
+	Default  string
+	Format   string
 }
 
-// hint is the most useful thing to show in an empty field: the allowed values,
-// then the default, then the format. It is empty when the schema says nothing
-// extra, since the type already labels the field.
 func (a Arg) hint() string {
 	switch {
 	case len(a.Enum) > 0:
@@ -36,9 +31,6 @@ func (a Arg) hint() string {
 	}
 }
 
-// toolArgs reads a tool's input schema into an ordered argument list: required
-// parameters first in their declared order, then the rest alphabetically, since
-// the schema arrives as an unordered object.
 func toolArgs(t *sdk.Tool) []Arg {
 	schema, _ := t.InputSchema.(map[string]any)
 	props, _ := schema["properties"].(map[string]any)
@@ -82,9 +74,6 @@ func toolArgs(t *sdk.Tool) []Arg {
 	return args
 }
 
-// promptArgs flattens a prompt's argument list for the details pane and the
-// form. Prompt arguments are plain named strings (no JSON schema), so the type
-// is always string and the server's declared order is kept.
 func promptArgs(p *sdk.Prompt) []Arg {
 	args := make([]Arg, 0, len(p.Arguments))
 	for _, a := range p.Arguments {
@@ -105,7 +94,6 @@ func asString(v any) string {
 	return fmt.Sprint(v)
 }
 
-// asStrings flattens a JSON enum array to display strings, skipping a nil entry.
 func asStrings(v any) []string {
 	list, ok := v.([]any)
 	if !ok || len(list) == 0 {

@@ -9,9 +9,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Recorder accumulates the tool calls of a live session into a Spec, so an
-// interactive run can be replayed as a CI contract. It is safe for concurrent
-// Record calls, which arrive from the TUI's background commands.
 type Recorder struct {
 	mu      sync.Mutex
 	server  Server
@@ -19,9 +16,6 @@ type Recorder struct {
 	schemas map[string]any
 }
 
-// NewRecorder starts a recording against the given target. Header values are
-// written as $NAME environment references, never their real values, so a
-// recorded spec is committable without leaking a secret.
 func NewRecorder(target string, headers map[string]string, sse bool) *Recorder {
 	srv := Server{SSE: sse}
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
@@ -38,8 +32,6 @@ func NewRecorder(target string, headers map[string]string, sse bool) *Recorder {
 	return &Recorder{server: srv}
 }
 
-// envName is the environment variable a header's value is expected in:
-// "Authorization" becomes AUTHORIZATION, "X-Api-Key" becomes X_API_KEY.
 func envName(header string) string {
 	up := strings.ToUpper(header)
 	return strings.Map(func(r rune) rune {
@@ -50,8 +42,6 @@ func envName(header string) string {
 	}, up)
 }
 
-// Record appends one completed tool call. An isError call is captured with a
-// not_error: false assertion, so replaying asserts what was actually observed.
 func (r *Recorder) Record(tool string, args map[string]any, isError bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -69,15 +59,12 @@ func (r *Recorder) PinSchemas(schemas map[string]any) {
 	r.schemas = schemas
 }
 
-// Len is how many calls have been recorded.
 func (r *Recorder) Len() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return len(r.calls)
 }
 
-// Spec assembles the recording: the server, the called tools as expectations
-// (unique, in first-call order), and the calls themselves.
 func (r *Recorder) Spec() *Spec {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -100,9 +87,6 @@ func (r *Recorder) Spec() *Spec {
 	return &Spec{Server: r.server, Expect: Expect{Tools: tools, Schemas: schemas}, Calls: r.calls}
 }
 
-// Write saves the recording to path as a spec file mctop test runs. The
-// recorded assertions only pin error status; sharpening them with contains is
-// left to the author, since recorded output is often volatile.
 func (r *Recorder) Write(path string) error {
 	data, err := yaml.Marshal(r.Spec())
 	if err != nil {
