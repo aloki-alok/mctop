@@ -2,6 +2,7 @@ package eval
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -45,11 +46,11 @@ func TestCodeModeWithoutTheToolFailsTheExpectation(t *testing.T) {
 
 func TestAThrowingToolOrScriptIsAnErrorResult(t *testing.T) {
 	c := connectAddServer(t)
-	for _, code := range []string{"math_add({a: 'x'})", "throw new Error('boom')", "require('fs')", "this is not code"} {
+	for code, want := range map[string]string{"math_add({a: 'x'})": "math_add", "throw new Error('boom')": "boom", "require('fs')": "require is not defined", "this is not code": "SyntaxError"} {
 		m := &scripted{turns: []Turn{runCodeTurn(code), {Text: "done"}}}
 		RunTaskWith(context.Background(), c, m, addTask, 0, Options{Mode: ModeCode})
-		if got := m.seen[1][len(m.seen[1])-1]; !got.IsError {
-			t.Errorf("%q gave %+v, want an error result", code, got)
+		if got := m.seen[1][len(m.seen[1])-1]; !got.IsError || !strings.Contains(got.Text, want) {
+			t.Errorf("%q gave %+v, want an error result naming %q", code, got, want)
 		}
 	}
 }
@@ -74,5 +75,50 @@ func TestModesAreSeparateRowsAndBaselines(t *testing.T) {
 	}
 	if regs := Compare(stats, []Stat{{Task: "a", Model: "m", Mode: ModeCode, Rate: 0}}, Limits{}); len(regs) != 0 {
 		t.Fatalf("code mode was compared with tool mode: %+v", regs)
+	}
+}
+
+func TestACatastrophicRegexIsStopped(t *testing.T) {
+	defer func(d time.Duration) { codeTimeout = d }(codeTimeout)
+	codeTimeout = 200 * time.Millisecond
+	c := connectAddServer(t)
+	m := &scripted{turns: []Turn{runCodeTurn("/(a+)+$/.test('a'.repeat(40) + '!')"), {Text: "done"}}}
+	start := time.Now()
+	RunTaskWith(context.Background(), c, m, addTask, 0, Options{Mode: ModeCode})
+	if got := m.seen[1][len(m.seen[1])-1]; !got.IsError || time.Since(start) > 10*time.Second {
+		t.Fatalf("result %+v after %v; want an error within the time limit", got, time.Since(start))
+	}
+}
+
+func TestCodeNamesAreValidIdentifiersThatShadowNoGlobal(t *testing.T) {
+	names := codeNames([]ToolDef{{Name: "get-user"}, {Name: "console"}, {Name: "2fa"}, {Name: "get_user"}})
+	want := []string{"get_user", "console_tool", "_2fa", "get_user_2"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("names = %v, want %v", names, want)
+	}
+}
+
+func TestArgumentsFollowJSONStringify(t *testing.T) {
+	c := connectAddServer(t)
+	for code, want := range map[string]string{
+		"math_add({a: 2, b: 40, c: undefined})":           "42",
+		"const o = {a: 1, b: 2}; o.self = o; math_add(o)": "plain JSON",
+	} {
+		m := &scripted{turns: []Turn{runCodeTurn(code), {Text: "done"}}}
+		RunTaskWith(context.Background(), c, m, addTask, 0, Options{Mode: ModeCode})
+		if got := m.seen[1][len(m.seen[1])-1]; !strings.Contains(got.Text, want) {
+			t.Errorf("%q gave %q, want it to contain %q", code, got.Text, want)
+		}
+	}
+}
+
+func TestTSTypeCoversUnionsAndQuotedNames(t *testing.T) {
+	schema := map[string]any{"type": "object", "properties": map[string]any{
+		"user-id": map[string]any{"type": "string"},
+		"limit":   map[string]any{"type": []any{"integer", "null"}},
+		"target":  map[string]any{"anyOf": []any{map[string]any{"type": "string"}, map[string]any{"type": "number"}}},
+	}, "required": []any{"user-id"}}
+	if got, want := tsType(schema), `{limit?: number | null; target?: string | number; "user-id": string}`; got != want {
+		t.Fatalf("tsType = %s\nwant      %s", got, want)
 	}
 }

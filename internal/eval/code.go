@@ -4,10 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/dlclark/regexp2/v2"
 	"github.com/dop251/goja"
 )
 
@@ -49,14 +54,55 @@ const runCodeTool = "run_code"
 
 var codeTimeout = 30 * time.Second
 
+const regexMatchTimeout = 2 * time.Second
+
+var limitRegexOnce sync.Once
+
+var jsGlobals = map[string]bool{
+	"console": true, "Object": true, "Array": true, "Function": true, "String": true, "Number": true, "Boolean": true,
+	"Symbol": true, "Date": true, "RegExp": true, "Error": true, "JSON": true, "Math": true, "Promise": true, "Map": true,
+	"Set": true, "WeakMap": true, "WeakSet": true, "Proxy": true, "Reflect": true, "globalThis": true, "eval": true,
+	"parseInt": true, "parseFloat": true, "isNaN": true, "isFinite": true, "undefined": true, "NaN": true, "Infinity": true,
+	"break": true, "case": true, "catch": true, "class": true, "const": true, "continue": true, "debugger": true,
+	"default": true, "delete": true, "do": true, "else": true, "export": true, "extends": true, "false": true,
+	"finally": true, "for": true, "function": true, "if": true, "import": true, "in": true, "instanceof": true,
+	"let": true, "new": true, "null": true, "return": true, "super": true, "switch": true, "this": true, "throw": true,
+	"true": true, "try": true, "typeof": true, "var": true, "void": true, "while": true, "with": true, "yield": true,
+}
+
+var nonIdentChars = regexp.MustCompile(`[^A-Za-z0-9_$]`)
+
+func codeNames(defs []ToolDef) []string {
+	names := make([]string, len(defs))
+	taken := map[string]bool{}
+	for i, d := range defs {
+		name := nonIdentChars.ReplaceAllString(d.Name, "_")
+		if name == "" || (name[0] >= '0' && name[0] <= '9') {
+			name = "_" + name
+		}
+		if jsGlobals[name] {
+			name += "_tool"
+		}
+		for base, n := name, 2; taken[name]; n++ {
+			name = fmt.Sprintf("%s_%d", base, n)
+		}
+		taken[name] = true
+		names[i] = name
+	}
+	return names
+}
+
+var plainKey = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
+
 func codeToolDef(defs []ToolDef) ToolDef {
 	var b strings.Builder
 	b.WriteString("Run plain JavaScript (not TypeScript) that calls the server's tools as functions. Each function takes one object of arguments, returns the tool's text result, and throws on a tool error. console.log output and the value of the last expression come back to you. There is no network, file system or require.\n\nFunctions (argument types shown after each name):\n")
-	for _, d := range defs {
-		fmt.Fprintf(&b, "- %s(%s) returns string: %s\n", d.Name, tsType(d.Schema), strings.TrimSpace(d.Description))
+	names := codeNames(defs)
+	for i, d := range defs {
+		fmt.Fprintf(&b, "- %s(%s) returns string: %s\n", names[i], tsType(d.Schema), strings.TrimSpace(d.Description))
 	}
 	if len(defs) > 0 {
-		fmt.Fprintf(&b, "\nExample code: const result = %s({...}); console.log(result);", defs[0].Name)
+		fmt.Fprintf(&b, "\nExample code: const result = %s({...}); console.log(result);", names[0])
 	}
 	return ToolDef{
 		Name:        runCodeTool,
@@ -71,6 +117,24 @@ func codeToolDef(defs []ToolDef) ToolDef {
 
 func tsType(schema any) string {
 	s, _ := schema.(map[string]any)
+	for _, key := range []string{"anyOf", "oneOf"} {
+		if options, ok := s[key].([]any); ok && len(options) > 0 {
+			parts := make([]string, len(options))
+			for i, o := range options {
+				parts[i] = tsType(o)
+			}
+			return strings.Join(parts, " | ")
+		}
+	}
+	if types, ok := s["type"].([]any); ok && len(types) > 0 {
+		parts := make([]string, len(types))
+		for i, ty := range types {
+			copied := maps.Clone(s)
+			copied["type"] = ty
+			parts[i] = tsType(copied)
+		}
+		return strings.Join(parts, " | ")
+	}
 	if enum, ok := s["enum"].([]any); ok && len(enum) > 0 {
 		parts := make([]string, len(enum))
 		for i, v := range enum {
@@ -80,6 +144,8 @@ func tsType(schema any) string {
 		return strings.Join(parts, " | ")
 	}
 	switch s["type"] {
+	case "null":
+		return "null"
 	case "string":
 		return "string"
 	case "number", "integer":
@@ -111,7 +177,11 @@ func tsType(schema any) string {
 			if required[name] {
 				optional = ""
 			}
-			fields = append(fields, fmt.Sprintf("%s%s: %s", name, optional, tsType(props[name])))
+			key := name
+			if !plainKey.MatchString(name) {
+				key = strconv.Quote(name)
+			}
+			fields = append(fields, fmt.Sprintf("%s%s: %s", key, optional, tsType(props[name])))
 		}
 		return "{" + strings.Join(fields, "; ") + "}"
 	}
@@ -133,7 +203,8 @@ type codeCall struct {
 	result  string
 }
 
-func runCode(ctx context.Context, agent Server, toMCP map[string]string, call ToolCall) (Message, []codeCall) {
+func runCode(ctx context.Context, agent Server, defs []ToolDef, toMCP map[string]string, call ToolCall) (Message, []codeCall) {
+	limitRegexOnce.Do(func() { regexp2.DefaultMatchTimeout = regexMatchTimeout })
 	msg := Message{Role: RoleTool, CallID: call.ID}
 	code, _ := call.Args["code"].(string)
 	vm := goja.New()
@@ -148,13 +219,18 @@ func runCode(ctx context.Context, agent Server, toMCP map[string]string, call To
 		out = append(out, strings.Join(parts, " "))
 	})
 	_ = vm.Set("console", console)
-	for fn, tool := range toMCP {
+	stringify, _ := goja.AssertFunction(vm.Get("JSON").ToObject(vm).Get("stringify"))
+	for i, fn := range codeNames(defs) {
+		tool := toMCP[defs[i].Name]
 		_ = vm.Set(fn, func(arg goja.Value) string {
 			args := map[string]any{}
 			if arg != nil && !goja.IsUndefined(arg) && !goja.IsNull(arg) {
-				raw, err := json.Marshal(arg.Export())
+				raw, err := stringify(goja.Undefined(), arg)
 				if err == nil {
-					_ = json.Unmarshal(raw, &args)
+					err = json.Unmarshal([]byte(raw.String()), &args)
+				}
+				if err != nil {
+					panic(vm.NewGoError(fmt.Errorf("%s: arguments must be one plain JSON object: %w", fn, err)))
 				}
 			}
 			res := callTool(ctx, agent, tool, true, ToolCall{ID: call.ID, Name: fn, Args: args})

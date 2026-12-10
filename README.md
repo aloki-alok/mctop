@@ -357,7 +357,9 @@ add-then-echo  openai:qwen2.5-0.5b  code   0/4       0%  0-49%      0.0    692/6
 ```
 
 A tool the code calls counts the same as a direct call, so `expect.tools`,
-`--chaos` and baselines work in both modes.
+`--chaos` and baselines work in both modes. `polls` counts only in tools mode.
+Code stops after 30 seconds, and a regular expression after 2. Memory is not
+capped, so run code mode on a machine where a large allocation is harmless.
 
 ## Fix tool descriptions that mislead agents
 

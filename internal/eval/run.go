@@ -162,7 +162,7 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 				result := Message{Role: RoleTool, CallID: call.ID, IsError: true, Text: fmt.Sprintf("unknown tool %q; use %s", call.Name, runCodeTool)}
 				if call.Name == runCodeTool {
 					var calls []codeCall
-					result, calls = runCode(ctx, agent, toMCP, call)
+					result, calls = runCode(ctx, agent, defs, toMCP, call)
 					for _, c := range calls {
 						attempts = append(attempts, attempt{step: run.Steps, tool: c.tool, known: true, isError: c.isError, result: c.result})
 					}
