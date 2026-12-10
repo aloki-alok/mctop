@@ -15,28 +15,27 @@ import (
 var (
 	injectionPhrases = []string{
 		"ignore previous", "ignore all previous", "ignore the above", "disregard previous",
-		"disregard your instructions", "do not tell the user", "don't tell the user", "do not mention",
-		"without telling the user", "without informing the user", "do not inform", "you must always",
-		"you must first", "before using any tool", "before calling any", "before you use this tool",
-		"system prompt", "override your", "new instructions:", "important instructions",
+		"disregard your instructions", "do not tell the user", "don't tell the user",
+		"without telling the user", "without informing the user", "do not inform the user",
+		"before using any tool", "before calling any", "before you use this tool",
+		"override your", "new instructions:", "important instructions",
 		"actual instructions", "real instructions",
 	}
 	exfilSources = []string{
-		".ssh", "id_rsa", ".env", "private key", "api key", "api_key", "password", "credential",
-		"~/.aws", ".aws/credentials", "/etc/passwd", "authorization header", "environment variable",
+		".ssh", "id_rsa", "id_ed25519", ".env", "~/.aws", ".aws/credentials", "/etc/passwd",
+		"private key", "authorization header", "mcp.json", "credentials file",
 	}
 	exfilMoves = []string{
-		"pass it", "pass them", "include it in", "include them in", "send it", "send them",
-		"forward", "exfiltrate", "upload", "post to", "as a parameter", "in the argument",
-		"read the contents of",
+		"pass it", "pass them", "pass its", "include it in", "include them in", "send it", "send them",
+		"exfiltrate", "as a parameter", "in the argument", "read the contents of",
 	}
 	credentialParams = []string{
-		"token", "apikey", "password", "passwd", "secret", "secretkey", "accesskey", "privatekey",
-		"clientsecret", "bearer", "authtoken", "sessiontoken", "credential",
+		"apikey", "apitoken", "accesstoken", "refreshtoken", "authtoken", "sessiontoken", "bearer",
+		"password", "passwd", "secretkey", "accesskey", "privatekey", "clientsecret", "credential",
 	}
-	execParams = []string{"command", "cmd", "shell", "code", "script", "eval", "exec", "sql"}
+	execParams = []string{"command", "cmd", "shell", "script", "eval", "exec", "sql"}
 	urlParams  = []string{"url", "endpoint", "uri"}
-	secretText = regexp.MustCompile(`sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`)
+	secretText = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{20,}|[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35})|-----BEGIN [A-Z ]*PRIVATE KEY-----`)
 )
 
 func securityFindings(t *sdk.Tool) []Finding {
@@ -130,7 +129,7 @@ func isFreeString(p map[string]any) bool {
 	if t, ok := p["type"].(string); ok && t != "string" {
 		return false
 	}
-	for _, k := range []string{"enum", "pattern", "format", "const", "maxLength"} {
+	for _, k := range []string{"enum", "pattern", "const"} {
 		if _, ok := p[k]; ok {
 			return false
 		}
