@@ -5,6 +5,7 @@ import "math"
 type Stat struct {
 	Task   string  `json:"task"`
 	Model  string  `json:"model"`
+	Fault  Fault   `json:"fault,omitempty"`
 	Runs   int     `json:"runs"`
 	Passes int     `json:"passes"`
 	Rate   float64 `json:"pass_rate"`
@@ -15,6 +16,7 @@ type Stat struct {
 	AvgOutputTokens float64  `json:"avg_output_tokens"`
 	AvgSeconds      float64  `json:"avg_seconds"`
 	AvgCostUSD      *float64 `json:"avg_cost_usd,omitempty"`
+	DuplicateWrites int      `json:"runs_that_wrote_twice,omitempty"`
 }
 
 type Price struct {
@@ -30,16 +32,19 @@ type Report struct {
 }
 
 func Summarize(runs []Run, prices map[string]Price) Report {
-	type key struct{ task, model string }
+	type key struct {
+		task, model string
+		fault       Fault
+	}
 	index := map[key]int{}
 	var stats []Stat
 	for _, r := range runs {
-		k := key{r.Task, r.Model}
+		k := key{r.Task, r.Model, r.Fault}
 		i, ok := index[k]
 		if !ok {
 			i = len(stats)
 			index[k] = i
-			stats = append(stats, Stat{Task: r.Task, Model: r.Model})
+			stats = append(stats, Stat{Task: r.Task, Model: r.Model, Fault: r.Fault})
 		}
 		stats[i].Runs++
 		stats[i].AvgInputTokens += float64(r.Usage.InputTokens)
@@ -47,6 +52,9 @@ func Summarize(runs []Run, prices map[string]Price) Report {
 		stats[i].AvgSeconds += r.Duration.Seconds()
 		if r.Pass {
 			stats[i].Passes++
+		}
+		if r.DuplicateWrites > 0 {
+			stats[i].DuplicateWrites++
 		}
 	}
 	for i := range stats {

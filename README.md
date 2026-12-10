@@ -287,6 +287,36 @@ add   openai:qwen2.5-0.5b  0/5       0%  0-43%      628/57         $0.000085  4.
   REGRESSED  add (openai:qwen2.5-0.5b): pass rate fell from 100% to 0%
 ```
 
+### See how agents cope when the server misbehaves
+
+`--chaos` reruns every task with a fault on the first call of each tool, and
+reports each fault as its own row:
+
+| Fault | What the agent sees |
+|---|---|
+| `timeout` | an error saying the call timed out; nothing reached the server |
+| `rate-limit` | a 429 error; nothing reached the server |
+| `duplicate` | a timeout error, but the call did reach the server |
+| `partial` | the first half of the result |
+| `slow` | the full result, 2 seconds late |
+
+```
+$ mctop eval tasks.yaml --model openai:qwen2.5-0.5b --chaos timeout,rate-limit,duplicate,partial,slow
+
+task  model                fault       passed  rate  95% range  wrote twice
+add   openai:qwen2.5-0.5b  none        4/4     100%  51-100%    -
+add   openai:qwen2.5-0.5b  timeout     0/4       0%  0-49%      -
+add   openai:qwen2.5-0.5b  rate-limit  1/4      25%  5-70%      -
+add   openai:qwen2.5-0.5b  duplicate   2/4      50%  15-85%     0/4
+add   openai:qwen2.5-0.5b  partial     4/4     100%  51-100%    -
+add   openai:qwen2.5-0.5b  slow        4/4     100%  51-100%    -
+```
+
+`wrote twice` counts the runs where the agent sent the same call again after a
+`duplicate` fault. Each of those runs wrote the same thing twice. Tools marked
+`readOnlyHint` don't count, because reading twice is harmless. Above, the
+small model never retried: it read a timeout as the end of the task.
+
 ### Start from a real session
 
 Turn the prompts you already gave Claude Code into tasks. Each prompt that called the server becomes a task that expects the same tools, and the same answer when the agent repeated a tool result.

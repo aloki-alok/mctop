@@ -246,3 +246,15 @@ func TestLintFlagsPlantedInjectionAndTokenButNotTheCleanTool(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPEvalCapsRunsAcrossFaults(t *testing.T) {
+	cs, ctx := connectMCP(t)
+	path := writeFile(t, "tasks.yaml", "server:\n  url: http://127.0.0.1:1/mcp\ntasks:\n  - name: x\n    prompt: y\n    expect:\n      answer_contains: z\n")
+	res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "eval", Arguments: map[string]any{"tasks_path": path, "models": []string{"openai:fake"}, "runs": 5, "chaos": []string{"timeout", "partial", "slow", "duplicate"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.IsError || !strings.Contains(res.Content[0].(*sdk.TextContent).Text, "runs") {
+		t.Fatalf("5 runs under 5 conditions should be refused, got %v", res.Content)
+	}
+}

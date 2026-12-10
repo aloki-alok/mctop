@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -68,11 +69,13 @@ type evalIn struct {
 	TasksPath string   `json:"tasks_path" jsonschema:"absolute path to a tasks YAML file; failure transcripts are saved next to it under .mctop/eval. Format: server: {url: http://...} or {command: ...}; runs: N; tasks: a list of {name, prompt, expect: {tools: [tool names], answer_contains: text}, max_steps}"`
 	Models    []string `json:"models" jsonschema:"models to run as provider:name, such as openai:gpt-4.1-mini or anthropic:claude-sonnet-5-5"`
 	Runs      int      `json:"runs,omitempty" jsonschema:"runs per task and model, at most 20; defaults to the file's runs, or 5"`
+	Chaos     []string `json:"chaos,omitempty" jsonschema:"faults to inject on the first call of each tool, each reported as its own row: timeout, rate-limit, duplicate (the call lands but reports a timeout), partial, slow"`
 }
 
 type evalFailure struct {
 	Task       string `json:"task"`
 	Model      string `json:"model"`
+	Fault      string `json:"fault,omitempty"`
 	Run        int    `json:"run"`
 	Kind       string `json:"kind"`
 	Step       int    `json:"step"`
@@ -235,7 +238,16 @@ func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.Call
 	if err != nil {
 		return nil, evalOut{}, err
 	}
-	runs, err := evaluate(ctx, suite, models, io.Discard)
+	var faults []eval.Fault
+	if len(in.Chaos) > 0 {
+		if faults, err = eval.ParseFaults(strings.Join(in.Chaos, ",")); err != nil {
+			return nil, evalOut{}, err
+		}
+	}
+	if total := suite.Runs * (1 + len(faults)); total > maxEvalRuns {
+		return nil, evalOut{}, fmt.Errorf("%d runs under %d conditions is %d runs per task and model; at most %d per call keeps model spend bounded", suite.Runs, 1+len(faults), total, maxEvalRuns)
+	}
+	runs, err := evaluate(ctx, suite, models, faults, io.Discard)
 	if err != nil {
 		return nil, evalOut{}, err
 	}
@@ -245,7 +257,7 @@ func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.Call
 		if r.Pass {
 			continue
 		}
-		f := evalFailure{Task: r.Task, Model: r.Model, Run: r.Index + 1}
+		f := evalFailure{Task: r.Task, Model: r.Model, Fault: string(r.Fault), Run: r.Index + 1}
 		if r.Failure != nil {
 			f.Kind, f.Step, f.Detail = string(r.Failure.Kind), r.Failure.Step, r.Failure.Detail
 		}

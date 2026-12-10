@@ -18,15 +18,17 @@ type Server interface {
 }
 
 type Run struct {
-	Task       string        `json:"task"`
-	Model      string        `json:"model"`
-	Index      int           `json:"index"`
-	Pass       bool          `json:"pass"`
-	Failure    *Failure      `json:"failure,omitempty"`
-	Steps      int           `json:"steps"`
-	Usage      Usage         `json:"usage"`
-	Duration   time.Duration `json:"duration_ns"`
-	Transcript []Message     `json:"transcript"`
+	Task            string        `json:"task"`
+	Model           string        `json:"model"`
+	Index           int           `json:"index"`
+	Pass            bool          `json:"pass"`
+	Failure         *Failure      `json:"failure,omitempty"`
+	Steps           int           `json:"steps"`
+	Usage           Usage         `json:"usage"`
+	Duration        time.Duration `json:"duration_ns"`
+	Fault           Fault         `json:"fault,omitempty"`
+	DuplicateWrites int           `json:"duplicate_writes,omitempty"`
+	Transcript      []Message     `json:"transcript"`
 }
 
 type FailKind string
@@ -83,12 +85,12 @@ func toolDefs(tools []*sdk.Tool) ([]ToolDef, map[string]string) {
 
 func RunTask(ctx context.Context, srv Server, model Model, task Task, index int) Run {
 	start := time.Now()
-	run := runTask(ctx, srv, model, task, Run{Task: task.Name, Model: model.Name(), Index: index})
+	run := runTask(ctx, srv, srv, model, task, Run{Task: task.Name, Model: model.Name(), Index: index})
 	run.Duration = time.Since(start)
 	return run
 }
 
-func runTask(ctx context.Context, srv Server, model Model, task Task, run Run) Run {
+func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run Run) Run {
 	tools, err := srv.Tools(ctx)
 	if err != nil {
 		run.Failure = &Failure{Kind: Errored, Detail: "list tools: " + err.Error()}
@@ -126,8 +128,12 @@ func runTask(ctx context.Context, srv Server, model Model, task Task, run Run) R
 			if !known {
 				name = call.Name
 			}
-			result := callTool(ctx, srv, name, known, call)
-			attempts = append(attempts, attempt{step: run.Steps, tool: name, known: known, isError: result.IsError, result: result.Text})
+			result := callTool(ctx, agent, name, known, call)
+			failed := result.IsError
+			if f, ok := agent.(*faulty); ok && known && f.lastLanded {
+				failed = false
+			}
+			attempts = append(attempts, attempt{step: run.Steps, tool: name, known: known, isError: failed, result: result.Text})
 			run.Transcript = append(run.Transcript, result)
 		}
 	}

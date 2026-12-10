@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"text/tabwriter"
 
@@ -15,7 +16,7 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--transcripts DIR] [--report json]\n       [--save-baseline FILE] [--baseline FILE [--max-drop PCT] [--max-cost-rise PCT]]"
+const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--chaos FAULTS] [--transcripts DIR] [--report json]\n       [--save-baseline FILE] [--baseline FILE [--max-drop PCT] [--max-cost-rise PCT]]"
 
 const (
 	defaultTranscriptDir = ".mctop/eval"
@@ -32,6 +33,7 @@ type evalArgs struct {
 	baseline     string
 	saveBaseline string
 	limits       eval.Limits
+	chaos        []eval.Fault
 }
 
 func parseEvalArgs(args []string) (evalArgs, error) {
@@ -39,7 +41,7 @@ func parseEvalArgs(args []string) (evalArgs, error) {
 	for i := 0; i < len(args); i++ {
 		flag := args[i]
 		switch flag {
-		case "--model", "-m", "--runs", "--report", "--transcripts", "--baseline", "--save-baseline", "--max-drop", "--max-cost-rise":
+		case "--model", "-m", "--runs", "--chaos", "--report", "--transcripts", "--baseline", "--save-baseline", "--max-drop", "--max-cost-rise":
 			if i+1 >= len(args) {
 				return a, fmt.Errorf("%s needs a value", flag)
 			}
@@ -54,6 +56,12 @@ func parseEvalArgs(args []string) (evalArgs, error) {
 					return a, fmt.Errorf("--runs must be a positive number")
 				}
 				a.runs = n
+			case "--chaos":
+				faults, err := eval.ParseFaults(val)
+				if err != nil {
+					return a, err
+				}
+				a.chaos = faults
 			case "--transcripts":
 				a.transcripts = val
 			case "--baseline":
@@ -119,7 +127,7 @@ func Eval(args []string) int {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 2
 	}
-	runs, err := evaluate(context.Background(), suite, models, os.Stderr)
+	runs, err := evaluate(context.Background(), suite, models, a.chaos, os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 1
@@ -178,24 +186,34 @@ func parseModels(refs []string) ([]eval.Model, error) {
 	return models, nil
 }
 
-func evaluate(ctx context.Context, suite *eval.Suite, models []eval.Model, progress io.Writer) ([]eval.Run, error) {
+func evaluate(ctx context.Context, suite *eval.Suite, models []eval.Model, faults []eval.Fault, progress io.Writer) ([]eval.Run, error) {
+	conditions := append([]eval.Fault{""}, faults...)
 	var runs []eval.Run
 	for _, task := range suite.Tasks {
 		for _, model := range models {
-			for i := range suite.Runs {
-				fmt.Fprintf(progress, "%s  %s  run %d/%d\n", task.Name, model.Name(), i+1, suite.Runs)
-				run, err := runFresh(ctx, suite.Server, model, task, i)
-				if err != nil {
-					return nil, err
+			for _, fault := range conditions {
+				for i := range suite.Runs {
+					fmt.Fprintf(progress, "%s  %s%s  run %d/%d\n", task.Name, model.Name(), faultLabel(fault, "  "), i+1, suite.Runs)
+					run, err := runFresh(ctx, suite.Server, model, task, i, fault)
+					if err != nil {
+						return nil, err
+					}
+					runs = append(runs, run)
 				}
-				runs = append(runs, run)
 			}
 		}
 	}
 	return runs, nil
 }
 
-func runFresh(ctx context.Context, server spec.Server, model eval.Model, task eval.Task, index int) (eval.Run, error) {
+func faultLabel(f eval.Fault, prefix string) string {
+	if f == "" {
+		return ""
+	}
+	return prefix + string(f)
+}
+
+func runFresh(ctx context.Context, server spec.Server, model eval.Model, task eval.Task, index int, fault eval.Fault) (eval.Run, error) {
 	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 	client, err := dial(dialCtx, server.Target(), mcpclient.Options{Headers: server.Headers, SSE: server.SSE})
@@ -203,6 +221,9 @@ func runFresh(ctx context.Context, server spec.Server, model eval.Model, task ev
 		return eval.Run{}, err
 	}
 	defer client.Close()
+	if fault != "" {
+		return eval.RunTaskWithFault(ctx, client, model, task, index, fault), nil
+	}
 	return eval.RunTask(ctx, client, model, task, index), nil
 }
 
@@ -224,15 +245,30 @@ func printRegressions(regs []eval.Regression, baseline string) {
 func printEval(rep eval.Report, saved map[int]string) {
 	s := ui.For(os.Stdout)
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "\ntask\tmodel\tpassed\trate\t95% range\ttokens in/out\tcost\ttime")
+	chaos := slices.ContainsFunc(rep.Stats, func(st eval.Stat) bool { return st.Fault != "" })
+	header := "\ntask\tmodel\tpassed\trate\t95% range\ttokens in/out\tcost\ttime"
+	if chaos {
+		header = "\ntask\tmodel\tfault\tpassed\trate\t95% range\twrote twice\ttokens in/out\tcost\ttime"
+	}
+	fmt.Fprintln(w, header)
 	for _, st := range rep.Stats {
 		cost := "-"
 		if st.AvgCostUSD != nil {
 			cost = fmt.Sprintf("$%.6f", *st.AvgCostUSD)
 		}
-		fmt.Fprintf(w, "%s\t%s\t%d/%d\t%3.0f%%\t%.0f-%.0f%%\t%.0f/%.0f\t%s\t%.1fs\n",
-			st.Task, st.Model, st.Passes, st.Runs, st.Rate*100, st.Low*100, st.High*100,
-			st.AvgInputTokens, st.AvgOutputTokens, cost, st.AvgSeconds)
+		pass := fmt.Sprintf("%d/%d\t%3.0f%%\t%.0f-%.0f%%", st.Passes, st.Runs, st.Rate*100, st.Low*100, st.High*100)
+		if chaos {
+			fault, twice := "none", "-"
+			if st.Fault != "" {
+				fault = string(st.Fault)
+			}
+			if st.Fault == eval.FaultDuplicate {
+				twice = fmt.Sprintf("%d/%d", st.DuplicateWrites, st.Runs)
+			}
+			pass = fmt.Sprintf("%s\t%s\t%s", fault, pass, twice)
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%.0f/%.0f\t%s\t%.1fs\n",
+			st.Task, st.Model, pass, st.AvgInputTokens, st.AvgOutputTokens, cost, st.AvgSeconds)
 	}
 	_ = w.Flush()
 
@@ -241,7 +277,7 @@ func printEval(rep eval.Report, saved map[int]string) {
 			continue
 		}
 		f := r.Failure
-		fmt.Printf("  %s  %s  %s run %d: %s at step %d: %s\n", s.Red("FAIL"), r.Task, r.Model, r.Index+1, f.Kind, f.Step, f.Detail)
+		fmt.Printf("  %s  %s  %s%s run %d: %s at step %d: %s\n", s.Red("FAIL"), r.Task, r.Model, faultLabel(r.Fault, " "), r.Index+1, f.Kind, f.Step, f.Detail)
 		if path, ok := saved[i]; ok {
 			fmt.Printf("        %s\n", s.Dim("transcript: "+path))
 		}
