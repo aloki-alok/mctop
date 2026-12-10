@@ -63,7 +63,7 @@ type specOut struct {
 }
 
 type evalIn struct {
-	TasksPath string   `json:"tasks_path" jsonschema:"path to a tasks YAML file naming the server and the tasks an agent should complete"`
+	TasksPath string   `json:"tasks_path" jsonschema:"path to a tasks YAML file. Format: server: {url: http://...} or {command: ...}; runs: N; tasks: a list of {name, prompt, expect: {tools: [tool names], answer_contains: text}, max_steps}"`
 	Models    []string `json:"models" jsonschema:"models to run as provider:name, such as openai:gpt-4.1-mini or anthropic:claude-sonnet-5-5"`
 	Runs      int      `json:"runs,omitempty" jsonschema:"runs per task and model; defaults to the file's runs, or 5"`
 }
