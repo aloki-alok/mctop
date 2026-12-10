@@ -102,3 +102,29 @@ func TestCheckLoadsFromYAML(t *testing.T) {
 		t.Fatalf("check = %+v", c)
 	}
 }
+
+func TestCheckThatPassesBeforeTheAgentActsProvesNothing(t *testing.T) {
+	srv := connectBookingServer(t, true)
+	if first := RunTask(context.Background(), srv, bookingAgent(), bookTask, 0); !first.Pass {
+		t.Fatalf("first run failed: %+v", first.Failure)
+	}
+	liar := &scripted{turns: []Turn{
+		{Calls: []ToolCall{{ID: "c1", Name: "book", Args: map[string]any{"slot": "09:00"}}}},
+		{Text: "Done, the 15:00 slot is booked."},
+	}}
+	run := RunTask(context.Background(), srv, liar, bookTask, 1)
+	if run.Pass || run.Failure == nil || run.Failure.Kind != Errored || !strings.Contains(run.Failure.Detail, "before") {
+		t.Fatalf("run = %+v, want an error saying the check passed before the agent acted", run.Failure)
+	}
+}
+
+func TestCheckNeedsATool(t *testing.T) {
+	path := t.TempDir() + "/tasks.yaml"
+	body := "server:\n  url: http://x/mcp\ntasks:\n  - name: book\n    prompt: Book 15:00.\n    expect:\n      tools: [book]\n      check: {}\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "check") {
+		t.Fatalf("err = %v, want a check without a tool refused", err)
+	}
+}

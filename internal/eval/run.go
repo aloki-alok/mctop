@@ -95,6 +95,10 @@ func runTask(ctx context.Context, srv Server, model Model, task Task, run Run) R
 		return run
 	}
 	defs, toMCP := toolDefs(tools)
+	if check := task.Expect.Check; check != nil && spec.CheckCall(ctx, srv, *check).Pass {
+		run.Failure = &Failure{Kind: Errored, Detail: fmt.Sprintf("check %s passes before the agent acts, so it cannot prove this run; start each run from a clean server", check.Tool)}
+		return run
+	}
 
 	run.Transcript = []Message{{Role: RoleUser, Text: task.Prompt}}
 	var attempts []attempt
