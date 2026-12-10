@@ -42,6 +42,7 @@ type Received struct {
 	TraceID, SpanID, ParentSpanID, Name string
 	Attrs                               map[string]any
 	Status                              int
+	StatusMessage                       string
 }
 
 func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +61,8 @@ func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					End          string `json:"endTimeUnixNano"`
 					Attributes   []attr `json:"attributes"`
 					Status       struct {
-						Code int `json:"code"`
+						Code    int    `json:"code"`
+						Message string `json:"message"`
 					} `json:"status"`
 				} `json:"spans"`
 			} `json:"scopeSpans"`
@@ -84,7 +86,7 @@ func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					http.Error(w, "missing times", http.StatusBadRequest)
 					return
 				}
-				c.Spans = append(c.Spans, Received{s.TraceID, s.SpanID, s.ParentSpanID, s.Name, attrs, s.Status.Code})
+				c.Spans = append(c.Spans, Received{s.TraceID, s.SpanID, s.ParentSpanID, s.Name, attrs, s.Status.Code, s.Status.Message})
 			}
 		}
 	}

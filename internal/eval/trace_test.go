@@ -3,6 +3,7 @@ package eval
 import (
 	"context"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/aloki-alok/mctop/internal/trace"
@@ -55,5 +56,27 @@ func TestEachRunIsOneTraceWithASpanPerToolCall(t *testing.T) {
 	}
 	if faults != 1 {
 		t.Fatalf("%d traces carry the chaos fault, want 1", faults)
+	}
+}
+
+func TestSpansCarryNoToolOutput(t *testing.T) {
+	col := &tracetest.Collector{}
+	ts := httptest.NewServer(col)
+	defer ts.Close()
+	tr := trace.New(ts.URL, nil)
+	c := connectAddServer(t)
+	m := &scripted{turns: []Turn{callAdd(map[string]any{"a": "sk-secret-in-args"}), {Text: "no idea"}}}
+	RunTask(trace.With(context.Background(), tr), c, m, addTask, 0)
+	if err := tr.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	spans := col.Received()
+	if len(spans) != 2 {
+		t.Fatalf("spans = %+v", spans)
+	}
+	for _, s := range spans {
+		if s.Status != 2 || strings.Contains(s.StatusMessage, "sk-secret") || strings.Contains(s.StatusMessage, "invalid") {
+			t.Fatalf("span %s status %d %q leaks tool output", s.Name, s.Status, s.StatusMessage)
+		}
 	}
 }

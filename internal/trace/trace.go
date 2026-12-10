@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -22,6 +21,7 @@ const (
 	statusError      = 2
 	spanKindInternal = 1
 	exportTimeout    = 10 * time.Second
+	maxQueued        = 1000
 )
 
 type Tracer struct {
@@ -29,10 +29,15 @@ type Tracer struct {
 	headers map[string]string
 	client  *http.Client
 
-	mu      sync.Mutex
-	pending map[string][]*Span
-	sends   sync.WaitGroup
-	errs    []error
+	mu           sync.Mutex
+	pending      map[string][]*Span
+	queue        []*Span
+	queuedTraces int
+	sending      bool
+	idle         chan struct{}
+	dropped      int
+	failed       int
+	firstErr     error
 }
 
 func New(endpoint string, headers map[string]string) *Tracer {
@@ -61,7 +66,7 @@ func parseHeaders(s string) map[string]string {
 		if !ok {
 			continue
 		}
-		if decoded, err := url.QueryUnescape(strings.TrimSpace(v)); err == nil {
+		if decoded, err := url.PathUnescape(strings.TrimSpace(v)); err == nil {
 			v = decoded
 		}
 		headers[strings.TrimSpace(k)] = strings.TrimSpace(v)
@@ -137,45 +142,81 @@ func (s *Span) End(err error) {
 	t := s.tracer
 	t.mu.Lock()
 	t.pending[s.traceID] = append(t.pending[s.traceID], s)
-	var done []*Span
-	if s.parent == "" {
-		done = t.pending[s.traceID]
-		delete(t.pending, s.traceID)
-	}
-	t.mu.Unlock()
-	if done == nil {
+	if s.parent != "" {
+		t.mu.Unlock()
 		return
 	}
-	t.sends.Add(1)
-	go func() {
-		defer t.sends.Done()
-		if err := t.send(done); err != nil {
+	done := t.pending[s.traceID]
+	delete(t.pending, s.traceID)
+	if t.queuedTraces >= maxQueued {
+		t.dropped++
+		t.mu.Unlock()
+		return
+	}
+	t.queue = append(t.queue, done...)
+	t.queuedTraces++
+	if !t.sending {
+		t.sending = true
+		go t.drain()
+	}
+	t.mu.Unlock()
+}
+
+func (t *Tracer) drain() {
+	for {
+		t.mu.Lock()
+		if len(t.queue) == 0 {
+			t.sending = false
+			if t.idle != nil {
+				close(t.idle)
+				t.idle = nil
+			}
+			t.mu.Unlock()
+			return
+		}
+		batch, traces := t.queue, t.queuedTraces
+		t.queue, t.queuedTraces = nil, 0
+		t.mu.Unlock()
+		err := t.send(batch)
+		if err != nil {
 			t.mu.Lock()
-			t.errs = append(t.errs, err)
+			t.failed += traces
+			if t.firstErr == nil {
+				t.firstErr = err
+			}
 			t.mu.Unlock()
 		}
-	}()
+	}
 }
 
 func (t *Tracer) Flush(ctx context.Context) error {
 	if t == nil {
 		return nil
 	}
-	done := make(chan struct{})
-	go func() {
-		t.sends.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 	t.mu.Lock()
+	if t.sending {
+		if t.idle == nil {
+			t.idle = make(chan struct{})
+		}
+		idle := t.idle
+		t.mu.Unlock()
+		select {
+		case <-idle:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		t.mu.Lock()
+	}
 	defer t.mu.Unlock()
-	err := errors.Join(t.errs...)
-	t.errs = nil
-	return err
+	lost, first := t.failed+t.dropped, t.firstErr
+	t.failed, t.dropped, t.firstErr = 0, 0, nil
+	if lost == 0 {
+		return nil
+	}
+	if first == nil {
+		first = fmt.Errorf("over %d traces waited to send", maxQueued)
+	}
+	return fmt.Errorf("%d traces not sent: %w", lost, first)
 }
 
 func (t *Tracer) send(spans []*Span) error {

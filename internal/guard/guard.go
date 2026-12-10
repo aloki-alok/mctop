@@ -78,8 +78,8 @@ func (g *guard) handler(t *sdk.Tool) sdk.ToolHandler {
 		span.Set("gen_ai.tool.name", t.Name)
 		res, outcome, err := call(ctx, req)
 		span.Set("mctop.guard.outcome", outcome)
-		status := err
-		if err == nil && res != nil && res.IsError {
+		var status error
+		if err != nil || res.IsError {
 			status = errors.New(outcome)
 		}
 		span.End(status)

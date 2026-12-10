@@ -111,7 +111,7 @@ func traced(ctx context.Context, do func(context.Context) Run) Run {
 	var err error
 	if run.Failure != nil {
 		span.Set("mctop.eval.failure", string(run.Failure.Kind))
-		err = fmt.Errorf("%s: %s", run.Failure.Kind, run.Failure.Detail)
+		err = errors.New(string(run.Failure.Kind))
 	}
 	span.End(err)
 	return run
@@ -178,6 +178,8 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 	return run
 }
 
+var errToolCall = errors.New(string(ToolError))
+
 func callTool(ctx context.Context, srv Server, name string, known bool, call ToolCall) Message {
 	msg := Message{Role: RoleTool, CallID: call.ID}
 	if !known {
@@ -190,14 +192,15 @@ func callTool(ctx context.Context, srv Server, name string, known bool, call Too
 	res, err := srv.Call(ctx, name, call.Args)
 	if err != nil {
 		msg.Text, msg.IsError = err.Error(), true
-		span.End(err)
+		span.End(errToolCall)
 		return msg
 	}
 	msg.Text, msg.IsError = mcpclient.RenderContent(res.Content), res.IsError
 	if res.IsError {
-		err = errors.New(firstLine(msg.Text))
+		span.End(errToolCall)
+		return msg
 	}
-	span.End(err)
+	span.End(nil)
 	return msg
 }
 

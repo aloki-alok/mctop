@@ -3,8 +3,11 @@ package trace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/aloki-alok/mctop/internal/trace/tracetest"
@@ -110,5 +113,72 @@ func TestAFailedExportIsReported(t *testing.T) {
 	s.End(nil)
 	if err := tr.Flush(context.Background()); err == nil {
 		t.Fatal("a 503 from the collector should surface from Flush")
+	}
+}
+
+func TestHeaderValuesArePercentDecodedOnly(t *testing.T) {
+	if got := parseHeaders("authorization=Bearer%20ab+cd")["authorization"]; got != "Bearer ab+cd" {
+		t.Fatalf("got %q; a + in a token must survive", got)
+	}
+}
+
+func TestFlushWhileSpansEndIsRaceFree(t *testing.T) {
+	col := &tracetest.Collector{}
+	ts := httptest.NewServer(col)
+	defer ts.Close()
+	tr := New(ts.URL, nil)
+	ctx := With(context.Background(), tr)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 50 {
+			_, s := Start(ctx, "run")
+			s.End(nil)
+		}
+	}()
+	for range 5 {
+		_ = tr.Flush(context.Background())
+	}
+	<-done
+	if err := tr.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(col.Received()); n != 50 {
+		t.Fatalf("collector got %d of 50 traces", n)
+	}
+}
+
+func TestADownCollectorKeepsOneErrorAndABoundedQueue(t *testing.T) {
+	arrived, block := make(chan struct{}, 1), make(chan struct{})
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		select {
+		case arrived <- struct{}{}:
+		default:
+		}
+		<-block
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer ts.Close()
+	var unblock sync.Once
+	defer unblock.Do(func() { close(block) })
+	tr := New(ts.URL, nil)
+	ctx := With(context.Background(), tr)
+	_, first := Start(ctx, "run")
+	first.End(nil)
+	<-arrived
+	for range maxQueued + 5 {
+		_, s := Start(ctx, "run")
+		s.End(nil)
+	}
+	tr.mu.Lock()
+	queued, dropped := tr.queuedTraces, tr.dropped
+	tr.mu.Unlock()
+	if queued != maxQueued || dropped != 5 {
+		t.Fatalf("queued %d dropped %d; want %d queued and 5 dropped", queued, dropped, maxQueued)
+	}
+	unblock.Do(func() { close(block) })
+	err := tr.Flush(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "503") || !strings.Contains(err.Error(), fmt.Sprintf("%d traces not sent", maxQueued+6)) {
+		t.Fatalf("err = %v", err)
 	}
 }
