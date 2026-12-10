@@ -357,11 +357,11 @@ On the bundled [petstore](./examples/petstore) with Qwen2.5 0.5B, 3 tasks and
 
 | Shape | Tools | Passed | Input tokens per run |
 |---|---|---|---|
-| endpoint | 3 | 6/12 | 763-847 |
-| task | 1 | 6/12 | 628-657 |
+| endpoint | 3 | 7/12 | 763-847 |
+| task | 1 | 5/12 | 742-814 |
 
-The pass rates match, so the shape doesn't change success here. The task shape
-uses fewer tokens. Rerun this on your own API and model before you pick one.
+The 95% ranges overlap, so neither shape wins for this model on this API. Rerun
+it on your own API and model before you pick one.
 
 Other flags: `--base URL` overrides the spec's server, `--read-only` serves
 only GET and HEAD, `--include` and `--tag` pick operations, `--timeout` caps
