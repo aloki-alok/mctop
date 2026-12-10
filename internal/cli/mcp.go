@@ -286,6 +286,10 @@ func fixTool(ctx context.Context, _ *sdk.CallToolRequest, in fixIn) (*sdk.CallTo
 	if in.Proposer == "" {
 		in.Proposer = in.Model
 	}
-	res, err := fixSuite(ctx, in.TasksPath, in.Model, in.Proposer, in.Runs, maxEvalRuns)
+	writer, err := eval.ParseModel(in.Proposer)
+	if err != nil {
+		return nil, fix.Result{}, err
+	}
+	res, err := fixSuite(ctx, in.TasksPath, in.Model, writer, in.Runs, maxEvalRuns)
 	return nil, res, err
 }

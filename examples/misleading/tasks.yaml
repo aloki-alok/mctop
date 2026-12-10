@@ -3,7 +3,7 @@ server:
 runs: 8
 tasks:
   - name: convert
-    prompt: "Convert 300 US dollars to euros with the server's exchange tool. Reply with the euro amount."
+    prompt: "Convert 300 US dollars to euros with a tool. Reply with the euro amount."
     expect:
       tools: [lookup]
       answer_contains: "150"

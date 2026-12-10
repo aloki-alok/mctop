@@ -13,12 +13,12 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-const fixUsage = "usage: mctop fix <tasks.yaml> --model provider:name [--proposer provider:name] [--runs N] [--out patch.json] [--report json]"
+const fixUsage = "usage: mctop fix <tasks.yaml> --model provider:name [--proposer provider:name | --patch patch.json] [--runs N] [--out patch.json] [--report json]"
 
 type fixArgs struct {
-	path, model, proposer, out string
-	runs                       int
-	asJSON                     bool
+	path, model, proposer, out, patchFile string
+	runs                                  int
+	asJSON                                bool
 }
 
 func parseFixArgs(args []string) (fixArgs, error) {
@@ -26,7 +26,7 @@ func parseFixArgs(args []string) (fixArgs, error) {
 	for i := 0; i < len(args); i++ {
 		flag := args[i]
 		switch flag {
-		case "--model", "-m", "--proposer", "--runs", "--out", "--report":
+		case "--model", "-m", "--proposer", "--patch", "--runs", "--out", "--report":
 			if i+1 >= len(args) {
 				return a, fmt.Errorf("%s needs a value", flag)
 			}
@@ -40,6 +40,8 @@ func parseFixArgs(args []string) (fixArgs, error) {
 				a.model = val
 			case "--proposer":
 				a.proposer = val
+			case "--patch":
+				a.patchFile = val
 			case "--runs":
 				n, err := strconv.Atoi(val)
 				if err != nil || n < 1 {
@@ -67,13 +69,25 @@ func parseFixArgs(args []string) (fixArgs, error) {
 	case a.model == "":
 		return a, fmt.Errorf("pick a model with --model, such as openai:gpt-4.1-mini")
 	}
+	if a.patchFile != "" && a.proposer != "" {
+		return a, fmt.Errorf("give --patch or --proposer, not both")
+	}
 	if a.proposer == "" {
 		a.proposer = a.model
 	}
 	return a, nil
 }
 
-func fixSuite(ctx context.Context, path, model, proposer string, runs, maxRuns int) (fix.Result, error) {
+type patchFile string
+
+func (p patchFile) Name() string { return "file:" + string(p) }
+
+func (p patchFile) Next(context.Context, []eval.Message, []eval.ToolDef) (eval.Turn, error) {
+	data, err := os.ReadFile(string(p))
+	return eval.Turn{Text: string(data)}, err
+}
+
+func fixSuite(ctx context.Context, path, model string, writer eval.Model, runs, maxRuns int) (fix.Result, error) {
 	suite, err := eval.Load(path)
 	if err != nil {
 		return fix.Result{}, err
@@ -90,10 +104,6 @@ func fixSuite(ctx context.Context, path, model, proposer string, runs, maxRuns i
 		}
 	}
 	agent, err := eval.ParseModel(model)
-	if err != nil {
-		return fix.Result{}, err
-	}
-	writer, err := eval.ParseModel(proposer)
 	if err != nil {
 		return fix.Result{}, err
 	}
@@ -115,7 +125,14 @@ func Fix(args []string) int {
 		return 2
 	}
 	fmt.Fprintln(os.Stderr, "running the tasks before and after a proposed patch...")
-	res, err := fixSuite(context.Background(), a.path, a.model, a.proposer, a.runs, 0)
+	var writer eval.Model = patchFile(a.patchFile)
+	if a.patchFile == "" {
+		if writer, err = eval.ParseModel(a.proposer); err != nil {
+			fmt.Fprintln(os.Stderr, "mctop:", err)
+			return 2
+		}
+	}
+	res, err := fixSuite(context.Background(), a.path, a.model, writer, a.runs, 0)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 1
