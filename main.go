@@ -54,6 +54,8 @@ func run(args []string) int {
 		return cli.Upgrade(version)
 	case "record":
 		return cli.Record(args[1:])
+	case "fix":
+		return cli.Fix(args[1:])
 	case "eval":
 		return cli.Eval(args[1:])
 	case "lint":
@@ -106,6 +108,7 @@ Usage:
   mctop test <spec.yaml>      run a contract, exit 0 on pass, 1 on fail
   mctop record <target>       browse a server and save the calls as a spec (-o spec.yaml)
   mctop eval <tasks.yaml>     run real agents on tasks, report pass rate (--model openai:NAME)
+  mctop fix <tasks.yaml>      propose clearer tool descriptions, keep them only if agents pass more
   mctop tasks <session.jsonl> turn a Claude Code session into eval tasks (--server NAME --target T)
   mctop guard <target>        proxy a server with a spend budget, dry runs and once-only writes (--config F)
   mctop gen <openapi.yaml>    serve an OpenAPI spec as an MCP server (--shape endpoint|task)
