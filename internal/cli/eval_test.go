@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestEvaluateStartsEachRunOnAFreshConnection(t *testing.T) {
 	t.Cleanup(ts.Close)
 	suite := &eval.Suite{Server: spec.Server{URL: ts.URL}, Runs: 3, Tasks: []eval.Task{{Name: "five", Prompt: "say 5", MaxSteps: 2, Expect: eval.Expect{AnswerContains: "5"}}}}
 
-	runs, err := evaluate(context.Background(), suite, []eval.Model{answerer{}}, nil, io.Discard)
+	runs, err := evaluate(context.Background(), suite, []eval.Model{answerer{}}, conditions(nil, nil), io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestEvaluateRunsEachFaultAsItsOwnCondition(t *testing.T) {
 	t.Cleanup(ts.Close)
 	suite := &eval.Suite{Server: spec.Server{URL: ts.URL}, Runs: 2, Tasks: []eval.Task{{Name: "five", Prompt: "say 5", MaxSteps: 2, Expect: eval.Expect{AnswerContains: "5"}}}}
 
-	runs, err := evaluate(context.Background(), suite, []eval.Model{answerer{}}, []eval.Fault{eval.FaultTimeout, eval.FaultPartial}, io.Discard)
+	runs, err := evaluate(context.Background(), suite, []eval.Model{answerer{}}, conditions([]eval.Fault{eval.FaultTimeout, eval.FaultPartial}, nil), io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,5 +73,23 @@ func TestParseEvalArgsBadge(t *testing.T) {
 	a, err := parseEvalArgs([]string{"tasks.yaml", "--model", "openai:x", "--badge", "badge.svg"})
 	if err != nil || a.badge != "badge.svg" {
 		t.Fatalf("badge = %q, %v", a.badge, err)
+	}
+}
+
+func TestConditionsCrossModesWithFaults(t *testing.T) {
+	got := conditions([]eval.Fault{eval.FaultTimeout}, []eval.Mode{eval.ModeTools, eval.ModeCode})
+	want := []eval.Options{{}, {Fault: eval.FaultTimeout}, {Mode: eval.ModeCode}, {Fault: eval.FaultTimeout, Mode: eval.ModeCode}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("conditions = %+v, want %+v", got, want)
+	}
+}
+
+func TestParseEvalArgsModes(t *testing.T) {
+	a, err := parseEvalArgs([]string{"tasks.yaml", "--model", "openai:x", "--mode", "tools,code"})
+	if err != nil || len(a.modes) != 2 || a.modes[1] != eval.ModeCode {
+		t.Fatalf("modes = %v, %v", a.modes, err)
+	}
+	if _, err := parseEvalArgs([]string{"tasks.yaml", "--model", "openai:x", "--mode", "python"}); err == nil {
+		t.Fatal("an unknown mode should be refused")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/aloki-alok/mctop/internal/eval"
@@ -16,7 +17,7 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--chaos FAULTS] [--transcripts DIR] [--report json] [--badge FILE]\n       [--save-baseline FILE] [--baseline FILE [--max-drop PCT] [--max-cost-rise PCT]]"
+const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--mode tools,code] [--chaos FAULTS] [--transcripts DIR] [--report json] [--badge FILE]\n       [--save-baseline FILE] [--baseline FILE [--max-drop PCT] [--max-cost-rise PCT]]"
 
 const (
 	defaultTranscriptDir = ".mctop/eval"
@@ -35,6 +36,7 @@ type evalArgs struct {
 	badge        string
 	limits       eval.Limits
 	chaos        []eval.Fault
+	modes        []eval.Mode
 }
 
 func parseEvalArgs(args []string) (evalArgs, error) {
@@ -42,7 +44,7 @@ func parseEvalArgs(args []string) (evalArgs, error) {
 	for i := 0; i < len(args); i++ {
 		flag := args[i]
 		switch flag {
-		case "--model", "-m", "--runs", "--chaos", "--report", "--transcripts", "--baseline", "--save-baseline", "--badge", "--max-drop", "--max-cost-rise":
+		case "--model", "-m", "--runs", "--mode", "--chaos", "--report", "--transcripts", "--baseline", "--save-baseline", "--badge", "--max-drop", "--max-cost-rise":
 			if i+1 >= len(args) {
 				return a, fmt.Errorf("%s needs a value", flag)
 			}
@@ -57,6 +59,12 @@ func parseEvalArgs(args []string) (evalArgs, error) {
 					return a, fmt.Errorf("--runs must be a positive number")
 				}
 				a.runs = n
+			case "--mode":
+				modes, err := eval.ParseModes(val)
+				if err != nil {
+					return a, err
+				}
+				a.modes = modes
 			case "--chaos":
 				faults, err := eval.ParseFaults(val)
 				if err != nil {
@@ -130,7 +138,7 @@ func Eval(args []string) int {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 2
 	}
-	runs, err := evaluate(context.Background(), suite, models, a.chaos, os.Stderr)
+	runs, err := evaluate(context.Background(), suite, models, conditions(a.chaos, a.modes), os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 1
@@ -196,17 +204,29 @@ func parseModels(refs []string) ([]eval.Model, error) {
 	return models, nil
 }
 
-func evaluate(ctx context.Context, suite *eval.Suite, models []eval.Model, faults []eval.Fault, progress io.Writer) ([]eval.Run, error) {
+func conditions(faults []eval.Fault, modes []eval.Mode) []eval.Options {
+	if len(modes) == 0 {
+		modes = []eval.Mode{eval.ModeTools}
+	}
+	var out []eval.Options
+	for _, mode := range modes {
+		for _, fault := range append([]eval.Fault{""}, faults...) {
+			out = append(out, eval.Options{Fault: fault, Mode: mode})
+		}
+	}
+	return out
+}
+
+func evaluate(ctx context.Context, suite *eval.Suite, models []eval.Model, conds []eval.Options, progress io.Writer) ([]eval.Run, error) {
 	ctx, flush := withTraces(ctx)
 	defer flush()
-	conditions := append([]eval.Fault{""}, faults...)
 	var runs []eval.Run
 	for _, task := range suite.Tasks {
 		for _, model := range models {
-			for _, fault := range conditions {
+			for _, cond := range conds {
 				for i := range suite.Runs {
-					fmt.Fprintf(progress, "%s  %s%s  run %d/%d\n", task.Name, model.Name(), faultLabel(fault, "  "), i+1, suite.Runs)
-					run, err := runFresh(ctx, suite.Server, model, task, i, fault)
+					fmt.Fprintf(progress, "%s  %s%s%s  run %d/%d\n", task.Name, model.Name(), modeLabel(cond.Mode, "  "), faultLabel(cond.Fault, "  "), i+1, suite.Runs)
+					run, err := runFresh(ctx, suite.Server, model, task, i, cond)
 					if err != nil {
 						return nil, err
 					}
@@ -218,6 +238,13 @@ func evaluate(ctx context.Context, suite *eval.Suite, models []eval.Model, fault
 	return runs, nil
 }
 
+func modeLabel(m eval.Mode, prefix string) string {
+	if m == eval.ModeTools {
+		return ""
+	}
+	return prefix + m.Label()
+}
+
 func faultLabel(f eval.Fault, prefix string) string {
 	if f == "" {
 		return ""
@@ -225,7 +252,7 @@ func faultLabel(f eval.Fault, prefix string) string {
 	return prefix + string(f)
 }
 
-func runFresh(ctx context.Context, server spec.Server, model eval.Model, task eval.Task, index int, fault eval.Fault) (eval.Run, error) {
+func runFresh(ctx context.Context, server spec.Server, model eval.Model, task eval.Task, index int, cond eval.Options) (eval.Run, error) {
 	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 	client, err := dial(dialCtx, server.Target(), mcpclient.Options{Headers: server.Headers, SSE: server.SSE})
@@ -233,10 +260,7 @@ func runFresh(ctx context.Context, server spec.Server, model eval.Model, task ev
 		return eval.Run{}, err
 	}
 	defer client.Close()
-	if fault != "" {
-		return eval.RunTaskWithFault(ctx, client, model, task, index, fault), nil
-	}
-	return eval.RunTask(ctx, client, model, task, index), nil
+	return eval.RunTaskWith(ctx, client, model, task, index, cond), nil
 }
 
 func printRegressions(regs []eval.Regression, baseline string) {
@@ -258,9 +282,13 @@ func printEval(rep eval.Report, saved map[int]string) {
 	s := ui.For(os.Stdout)
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	chaos := slices.ContainsFunc(rep.Stats, func(st eval.Stat) bool { return st.Fault != "" })
+	modes := slices.ContainsFunc(rep.Stats, func(st eval.Stat) bool { return st.Mode != eval.ModeTools })
 	header := "\ntask\tmodel\tpassed\trate\t95% range\tpolls\ttokens in/out\tcost\ttime"
 	if chaos {
 		header = "\ntask\tmodel\tfault\tpassed\trate\t95% range\twrote twice\tpolls\ttokens in/out\tcost\ttime"
+	}
+	if modes {
+		header = strings.Replace(header, "model\t", "model\tmode\t", 1)
 	}
 	fmt.Fprintln(w, header)
 	for _, st := range rep.Stats {
@@ -279,8 +307,12 @@ func printEval(rep eval.Report, saved map[int]string) {
 			}
 			pass = fmt.Sprintf("%s\t%s\t%s", fault, pass, twice)
 		}
+		model := st.Model
+		if modes {
+			model += "\t" + st.Mode.Label()
+		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%.1f\t%.0f/%.0f\t%s\t%.1fs\n",
-			st.Task, st.Model, pass, st.AvgPolls, st.AvgInputTokens, st.AvgOutputTokens, cost, st.AvgSeconds)
+			st.Task, model, pass, st.AvgPolls, st.AvgInputTokens, st.AvgOutputTokens, cost, st.AvgSeconds)
 	}
 	_ = w.Flush()
 
@@ -289,7 +321,7 @@ func printEval(rep eval.Report, saved map[int]string) {
 			continue
 		}
 		f := r.Failure
-		fmt.Printf("  %s  %s  %s%s run %d: %s at step %d: %s\n", s.Red("FAIL"), r.Task, r.Model, faultLabel(r.Fault, " "), r.Index+1, f.Kind, f.Step, f.Detail)
+		fmt.Printf("  %s  %s  %s%s run %d: %s at step %d: %s\n", s.Red("FAIL"), r.Task, r.Model, modeLabel(r.Mode, " ")+faultLabel(r.Fault, " "), r.Index+1, f.Kind, f.Step, f.Detail)
 		if path, ok := saved[i]; ok {
 			fmt.Printf("        %s\n", s.Dim("transcript: "+path))
 		}

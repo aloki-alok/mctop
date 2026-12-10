@@ -6,6 +6,7 @@ type Stat struct {
 	Task   string  `json:"task"`
 	Model  string  `json:"model"`
 	Fault  Fault   `json:"fault,omitempty"`
+	Mode   Mode    `json:"mode,omitempty"`
 	Runs   int     `json:"runs"`
 	Passes int     `json:"passes"`
 	Rate   float64 `json:"pass_rate"`
@@ -36,16 +37,17 @@ func Summarize(runs []Run, prices map[string]Price) Report {
 	type key struct {
 		task, model string
 		fault       Fault
+		mode        Mode
 	}
 	index := map[key]int{}
 	var stats []Stat
 	for _, r := range runs {
-		k := key{r.Task, r.Model, r.Fault}
+		k := key{r.Task, r.Model, r.Fault, r.Mode}
 		i, ok := index[k]
 		if !ok {
 			i = len(stats)
 			index[k] = i
-			stats = append(stats, Stat{Task: r.Task, Model: r.Model, Fault: r.Fault})
+			stats = append(stats, Stat{Task: r.Task, Model: r.Model, Fault: r.Fault, Mode: r.Mode})
 		}
 		stats[i].Runs++
 		stats[i].AvgInputTokens += float64(r.Usage.InputTokens)

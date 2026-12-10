@@ -70,6 +70,7 @@ type evalIn struct {
 	TasksPath string   `json:"tasks_path" jsonschema:"absolute path to a tasks YAML file; failure transcripts are saved next to it under .mctop/eval. Format: server: {url: http://...} or {command: ...}; runs: N; tasks: a list of {name, prompt, expect: {tools: [tool names], answer_contains: text}, max_steps}"`
 	Models    []string `json:"models" jsonschema:"models to run as provider:name, such as openai:gpt-4.1-mini or anthropic:claude-sonnet-5-5"`
 	Runs      int      `json:"runs,omitempty" jsonschema:"runs per task and model, at most 20; defaults to the file's runs, or 5"`
+	Modes     []string `json:"modes,omitempty" jsonschema:"how the agent reaches the tools, each reported as its own row: tools (direct tool calls, the default) and code (one run_code tool that runs JavaScript against typed functions for the tools)"`
 	Chaos     []string `json:"chaos,omitempty" jsonschema:"faults to inject on the first call of each tool, each reported as its own row: timeout, rate-limit, duplicate (the call lands but reports a timeout), partial, slow"`
 }
 
@@ -84,6 +85,7 @@ type evalFailure struct {
 	Task       string `json:"task"`
 	Model      string `json:"model"`
 	Fault      string `json:"fault,omitempty"`
+	Mode       string `json:"mode,omitempty"`
 	Run        int    `json:"run"`
 	Kind       string `json:"kind"`
 	Step       int    `json:"step"`
@@ -254,10 +256,17 @@ func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.Call
 			return nil, evalOut{}, err
 		}
 	}
-	if total := suite.Runs * (1 + len(faults)); total > maxEvalRuns {
-		return nil, evalOut{}, fmt.Errorf("%d runs under %d conditions is %d runs per task and model; at most %d per call keeps model spend bounded", suite.Runs, 1+len(faults), total, maxEvalRuns)
+	var modes []eval.Mode
+	if len(in.Modes) > 0 {
+		if modes, err = eval.ParseModes(strings.Join(in.Modes, ",")); err != nil {
+			return nil, evalOut{}, err
+		}
 	}
-	runs, err := evaluate(ctx, suite, models, faults, io.Discard)
+	conds := conditions(faults, modes)
+	if total := suite.Runs * len(conds); total > maxEvalRuns {
+		return nil, evalOut{}, fmt.Errorf("%d runs under %d conditions is %d runs per task and model; at most %d per call keeps model spend bounded", suite.Runs, len(conds), total, maxEvalRuns)
+	}
+	runs, err := evaluate(ctx, suite, models, conds, io.Discard)
 	if err != nil {
 		return nil, evalOut{}, err
 	}
@@ -267,7 +276,7 @@ func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.Call
 		if r.Pass {
 			continue
 		}
-		f := evalFailure{Task: r.Task, Model: r.Model, Fault: string(r.Fault), Run: r.Index + 1}
+		f := evalFailure{Task: r.Task, Model: r.Model, Fault: string(r.Fault), Mode: string(r.Mode), Run: r.Index + 1}
 		if r.Failure != nil {
 			f.Kind, f.Step, f.Detail = string(r.Failure.Kind), r.Failure.Step, r.Failure.Detail
 		}

@@ -30,3 +30,15 @@ func TestSaveTranscriptWritesTheRunAsJSON(t *testing.T) {
 		t.Fatalf("round trip = %+v", back)
 	}
 }
+
+func TestTranscriptsOfEachModeAndFaultDoNotCollide(t *testing.T) {
+	dir := t.TempDir()
+	seen := map[string]bool{}
+	for _, r := range []Run{{Task: "a", Model: "m"}, {Task: "a", Model: "m", Mode: ModeCode}, {Task: "a", Model: "m", Fault: FaultTimeout}, {Task: "a", Model: "m", Mode: ModeCode, Fault: FaultTimeout}} {
+		path, err := SaveTranscript(dir, r)
+		if err != nil || seen[path] {
+			t.Fatalf("%+v saved to %q (%v), which another run already used", r, path, err)
+		}
+		seen[path] = true
+	}
+}

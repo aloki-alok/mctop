@@ -18,7 +18,7 @@ const (
 func Badge(runs []Run) string {
 	passes, total := 0, 0
 	for _, r := range runs {
-		if r.Fault != "" {
+		if r.Fault != "" || r.Mode != ModeTools {
 			continue
 		}
 		total++

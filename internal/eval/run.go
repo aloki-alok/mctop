@@ -29,6 +29,7 @@ type Run struct {
 	Usage           Usage         `json:"usage"`
 	Duration        time.Duration `json:"duration_ns"`
 	Fault           Fault         `json:"fault,omitempty"`
+	Mode            Mode          `json:"mode,omitempty"`
 	DuplicateWrites int           `json:"duplicate_writes,omitempty"`
 	Polls           int           `json:"polls"`
 	Transcript      []Message     `json:"transcript"`
@@ -108,6 +109,7 @@ func traced(ctx context.Context, do func(context.Context) Run) Run {
 	if run.Fault != "" {
 		span.Set("mctop.eval.fault", string(run.Fault))
 	}
+	span.Set("mctop.eval.mode", run.Mode.Label())
 	var err error
 	if run.Failure != nil {
 		span.Set("mctop.eval.failure", string(run.Failure.Kind))
@@ -124,6 +126,10 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 		return run
 	}
 	defs, toMCP := toolDefs(tools)
+	offered := defs
+	if run.Mode == ModeCode {
+		offered = []ToolDef{codeToolDef(defs)}
+	}
 	if check := task.Expect.Check; check != nil && spec.CheckCall(ctx, srv, *check).Pass {
 		run.Failure = &Failure{Kind: Errored, Detail: fmt.Sprintf("check %s passes before the agent acts, so it cannot prove this run; start each run from a clean server", check.Tool)}
 		return run
@@ -134,7 +140,7 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 	lastResult := map[string]string{}
 	for run.Steps < task.MaxSteps {
 		run.Steps++
-		turn, err := model.Next(ctx, run.Transcript, defs)
+		turn, err := model.Next(ctx, run.Transcript, offered)
 		if err != nil {
 			run.Failure = &Failure{Kind: Errored, Step: run.Steps, Detail: "model error: " + err.Error()}
 			return run
@@ -152,6 +158,18 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 			return run
 		}
 		for _, call := range turn.Calls {
+			if run.Mode == ModeCode {
+				result := Message{Role: RoleTool, CallID: call.ID, IsError: true, Text: fmt.Sprintf("unknown tool %q; use %s", call.Name, runCodeTool)}
+				if call.Name == runCodeTool {
+					var calls []codeCall
+					result, calls = runCode(ctx, agent, defs, toMCP, call)
+					for _, c := range calls {
+						attempts = append(attempts, attempt{step: run.Steps, tool: c.tool, known: true, isError: c.isError, result: c.result})
+					}
+				}
+				run.Transcript = append(run.Transcript, result)
+				continue
+			}
 			name, known := toMCP[call.Name]
 			if !known {
 				name = call.Name
