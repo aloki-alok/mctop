@@ -51,9 +51,12 @@ var codeTimeout = 30 * time.Second
 
 func codeToolDef(defs []ToolDef) ToolDef {
 	var b strings.Builder
-	b.WriteString("Run JavaScript that calls the server's tools as functions. Each function takes one object of arguments, returns the tool's text result, and throws on a tool error. console.log output and the value of the last expression come back to you. There is no network, file system or require.\n\n")
+	b.WriteString("Run plain JavaScript (not TypeScript) that calls the server's tools as functions. Each function takes one object of arguments, returns the tool's text result, and throws on a tool error. console.log output and the value of the last expression come back to you. There is no network, file system or require.\n\nFunctions (argument types shown after each name):\n")
 	for _, d := range defs {
-		fmt.Fprintf(&b, "/** %s */\nfunction %s(args: %s): string\n\n", strings.TrimSpace(d.Description), d.Name, tsType(d.Schema))
+		fmt.Fprintf(&b, "- %s(%s) returns string: %s\n", d.Name, tsType(d.Schema), strings.TrimSpace(d.Description))
+	}
+	if len(defs) > 0 {
+		fmt.Fprintf(&b, "\nExample code: const result = %s({...}); console.log(result);", defs[0].Name)
 	}
 	return ToolDef{
 		Name:        runCodeTool,

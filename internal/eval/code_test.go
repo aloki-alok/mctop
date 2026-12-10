@@ -18,7 +18,7 @@ func TestCodeModeOffersOneToolWithTypedDeclarations(t *testing.T) {
 	if len(m.tools) != 1 || m.tools[0].Name != "run_code" {
 		t.Fatalf("offered %+v, want only run_code", m.tools)
 	}
-	if d := m.tools[0].Description; !strings.Contains(d, "function math_add(args: {a: number; b: number}): string") || !strings.Contains(d, "Add two numbers.") {
+	if d := m.tools[0].Description; !strings.Contains(d, "- math_add({a: number; b: number}) returns string") || !strings.Contains(d, "Add two numbers.") {
 		t.Fatalf("declarations missing from:\n%s", d)
 	}
 }

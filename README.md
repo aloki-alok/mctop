@@ -334,6 +334,30 @@ mctop eval tasks.yaml --model openai:gpt-4.1-mini
 runs without chaos faults: green from 80%, yellow from 50%, red below. Commit it
 and add `![agent-ready](badge.svg)` to your README, or write it from CI so it
 stays current.
+## Compare tool calls with code
+
+Some agents skip tool calls and write code against an SDK instead.
+`--mode tools,code` runs every task both ways and reports each as its own row.
+In code mode the agent gets one `run_code` tool. It lists a typed function for
+each of your tools, and the JavaScript runs in a sandbox with no network, file
+system or `require`.
+
+```sh
+mctop eval examples/tasks.yaml --model openai:qwen2.5-0.5b --mode tools,code
+```
+
+```
+task           model                mode   passed  rate  95% range  polls  tokens in/out  cost  time
+add            openai:qwen2.5-0.5b  tools  4/4     100%  51-100%    0.0    632/53         -     5.2s
+add            openai:qwen2.5-0.5b  code   4/4     100%  51-100%    0.0    746/92         -     10.6s
+echo           openai:qwen2.5-0.5b  tools  4/4     100%  51-100%    0.0    604/36         -     3.5s
+echo           openai:qwen2.5-0.5b  code   4/4     100%  51-100%    0.0    664/48         -     4.8s
+add-then-echo  openai:qwen2.5-0.5b  tools  1/4      25%  5-70%      0.0    636/49         -     3.9s
+add-then-echo  openai:qwen2.5-0.5b  code   0/4       0%  0-49%      0.0    692/62         -     5.5s
+```
+
+A tool the code calls counts the same as a direct call, so `expect.tools`,
+`--chaos` and baselines work in both modes.
 
 ## Fix tool descriptions that mislead agents
 
