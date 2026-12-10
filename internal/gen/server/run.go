@@ -19,7 +19,7 @@ func RunHTTP(ctx context.Context, srv *sdk.Server, addr, infoText string) error 
 	mux.Handle("/mcp", mcpHandler)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		io.WriteString(w, infoText)
+		_, _ = io.WriteString(w, infoText)
 	})
 	httpSrv := &http.Server{Addr: addr, Handler: mux}
 
