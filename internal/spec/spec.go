@@ -33,8 +33,9 @@ type Call struct {
 }
 
 type Assert struct {
-	NotError *bool  `yaml:"not_error,omitempty"`
-	Contains string `yaml:"contains,omitempty"`
+	NotError  *bool  `yaml:"not_error,omitempty"`
+	Contains  string `yaml:"contains,omitempty"`
+	MaxTokens int    `yaml:"max_tokens,omitempty"`
 }
 
 func (s Server) Target() string {
@@ -75,6 +76,9 @@ func (s Spec) validate() error {
 	for i, c := range s.Calls {
 		if c.Tool == "" {
 			return fmt.Errorf("calls[%d] is missing a tool", i)
+		}
+		if c.Assert.MaxTokens < 0 {
+			return fmt.Errorf("calls[%d].assert.max_tokens must be positive", i)
 		}
 	}
 	return nil

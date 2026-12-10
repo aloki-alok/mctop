@@ -3,12 +3,19 @@ package spec
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/aloki-alok/mctop/mcpclient"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+const defaultReplyTokens = 10_000
+
+var cutMarker = regexp.MustCompile(`(?i)[\[(<]\s*(?:\w+\s+)?truncated\b[^\])>\n]{0,40}[\])>]|(?:\.\.\.|…)\s*\d+\s+(?:more\s+)?(?:chars|characters|bytes)\b`)
+
+const replyFix = "return whole parts and name the next call (a cursor, a range or a page)"
 
 type Result struct {
 	Name   string `json:"name"`
@@ -108,6 +115,16 @@ func CheckCall(ctx context.Context, c Caller, call Call) Result {
 
 	if call.Assert.Contains != "" && !strings.Contains(output, call.Assert.Contains) {
 		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("result does not contain %q", call.Assert.Contains)}
+	}
+	if marker := cutMarker.FindString(output); marker != "" {
+		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("the reply cuts text in place (%q), so an agent that writes it back loses data; fix: %s", marker, replyFix)}
+	}
+	budget := call.Assert.MaxTokens
+	if budget == 0 {
+		budget = defaultReplyTokens
+	}
+	if n := (len(output) + 3) / 4; n > budget {
+		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("the reply is about %d tokens, over the %d-token budget; fix: %s", n, budget, replyFix)}
 	}
 	return Result{Name: name, Pass: true, Detail: "ok"}
 }
