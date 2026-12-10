@@ -22,6 +22,9 @@ func TestATraceIsSentWhenItsRootEnds(t *testing.T) {
 	_, call := Start(ctx, "tools/call add")
 	call.Set("steps", 2)
 	call.End(nil)
+	if err := tr.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if len(col.Received()) != 0 {
 		t.Fatal("spans were sent before the root ended")
 	}
