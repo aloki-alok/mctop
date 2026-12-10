@@ -350,14 +350,22 @@ mctop guard "npx -y some-mcp-server" --config guard.yaml --http :8800
   would pass `budget_usd`, priced calls get a "budget reached" error, and free
   tools keep working. Agents that connect to the same `--http` address share
   one budget.
-- **Dry run.** A tool the server marks `destructiveHint` is not called. The
-  agent gets "dry run: would have run with {...}" instead, unless the tool is
-  listed in `allow_destructive`.
-- **Once-only writes.** A write repeated with the same arguments within
-  `dedupe_window` gets the first call's result and does not run again. This
-  holds even when the agent timed out and retried while the first call was still
-  running. Tools marked `readOnlyHint` run every time, and a write that failed
-  can be retried for real.
+- **Dry run.** A destructive tool is not called. The agent gets "dry run: would
+  have run with {...}" instead, unless the tool is listed in
+  `allow_destructive`. As the MCP spec says, a tool is destructive unless the
+  server marks it `readOnlyHint` or sets `destructiveHint: false`, so an
+  unannotated tool is dry-run. The guard prints the dry-run list when it starts.
+- **Once-only writes.** When one agent repeats a write with the same arguments
+  within `dedupe_window`, it gets the first call's result and the write does not
+  run again. This holds even when the agent timed out and retried while the
+  first call was still running. Two agents sending the same write both run.
+  Tools marked `readOnlyHint` run every time.
+- **Failures are free.** A call that fails is refunded, and a failed write can
+  be retried for real.
+
+The guard refuses to start when the config names a tool the server lacks, so a
+typo can't leave a tool unpriced. It reads the tool list once at start, so
+restart it when the server adds tools.
 
 Without `--http`, the guard serves one agent over stdio:
 `claude mcp add billing -- mctop guard "npx -y some-mcp-server" --config guard.yaml`.

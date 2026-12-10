@@ -4,14 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const DefaultDedupeWindow = 10 * time.Minute
+const (
+	DefaultDedupeWindow = 10 * time.Minute
+	maxWriteTime        = 10 * time.Minute
+)
 
 type Upstream interface {
 	Tools(ctx context.Context) ([]*sdk.Tool, error)
@@ -49,6 +54,9 @@ func New(ctx context.Context, up Upstream, cfg Config) (*sdk.Server, error) {
 	if cfg.DedupeWindow == 0 {
 		cfg.DedupeWindow = DefaultDedupeWindow
 	}
+	if unknown := unknownNames(tools, cfg); len(unknown) > 0 {
+		return nil, fmt.Errorf("the guard config names tools the server does not have: %s", strings.Join(unknown, ", "))
+	}
 	g := &guard{up: up, cfg: cfg, flights: map[string]*flight{}}
 	srv := sdk.NewServer(&sdk.Implementation{Name: "mctop-guard", Version: "1"}, nil)
 	for _, t := range tools {
@@ -59,8 +67,7 @@ func New(ctx context.Context, up Upstream, cfg Config) (*sdk.Server, error) {
 
 func (g *guard) handler(t *sdk.Tool) sdk.ToolHandler {
 	readOnly := t.Annotations != nil && t.Annotations.ReadOnlyHint
-	destructive := t.Annotations != nil && t.Annotations.DestructiveHint != nil && *t.Annotations.DestructiveHint
-	dryRun := destructive && !slices.Contains(g.cfg.AllowDestructive, t.Name)
+	dryRun := IsDestructive(t) && !slices.Contains(g.cfg.AllowDestructive, t.Name)
 	return func(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 		args := map[string]any{}
 		if len(req.Params.Arguments) > 0 {
@@ -70,21 +77,50 @@ func (g *guard) handler(t *sdk.Tool) sdk.ToolHandler {
 		}
 		if dryRun {
 			shown, _ := json.Marshal(args)
-			return textResult(fmt.Sprintf("dry run: %s is marked destructive, so mctop guard did not call it. It would have run with %s. A person can allow it in the guard config.", t.Name, shown), false), nil
+			return textResult(fmt.Sprintf("dry run: %s can change or delete data, so mctop guard did not call it. It would have run with %s. A person can allow it in the guard config.", t.Name, shown), false), nil
 		}
 		if readOnly {
 			if msg, ok := g.charge(t.Name); !ok {
 				return textResult(msg, true), nil
 			}
-			return g.up.Call(ctx, t.Name, args)
+			res, err := g.up.Call(ctx, t.Name, args)
+			if err != nil || res.IsError {
+				g.refund(t.Name)
+			}
+			return res, err
 		}
-		return g.once(ctx, t.Name, args)
+		return g.once(ctx, req.Session.ID(), t.Name, args)
 	}
 }
 
-func (g *guard) once(ctx context.Context, name string, args map[string]any) (*sdk.CallToolResult, error) {
+func IsDestructive(t *sdk.Tool) bool {
+	a := t.Annotations
+	if a == nil {
+		return true
+	}
+	if a.ReadOnlyHint {
+		return false
+	}
+	return a.DestructiveHint == nil || *a.DestructiveHint
+}
+
+func unknownNames(tools []*sdk.Tool, cfg Config) []string {
+	have := map[string]bool{}
+	for _, t := range tools {
+		have[t.Name] = true
+	}
+	var unknown []string
+	for _, name := range append(slices.Sorted(maps.Keys(cfg.Prices)), cfg.AllowDestructive...) {
+		if !have[name] {
+			unknown = append(unknown, name)
+		}
+	}
+	return unknown
+}
+
+func (g *guard) once(ctx context.Context, session, name string, args map[string]any) (*sdk.CallToolResult, error) {
 	key, _ := json.Marshal(args)
-	id := name + " " + string(key)
+	id := session + " " + name + " " + string(key)
 
 	g.mu.Lock()
 	now := time.Now()
@@ -99,17 +135,22 @@ func (g *guard) once(ctx context.Context, name string, args map[string]any) (*sd
 			g.mu.Unlock()
 			return textResult(msg, true), nil
 		}
-		f = &flight{done: make(chan struct{}), expires: time.Now().Add(g.cfg.DedupeWindow)}
+		f = &flight{done: make(chan struct{}), expires: now.Add(g.cfg.DedupeWindow)}
 		g.flights[id] = f
 		go func() {
-			f.res, f.err = g.up.Call(context.WithoutCancel(ctx), name, args)
+			callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxWriteTime)
+			defer cancel()
+			f.res, f.err = g.up.Call(callCtx, name, args)
+			g.mu.Lock()
 			if f.err != nil || f.res.IsError {
-				g.mu.Lock()
+				g.refundLocked(name)
 				if g.flights[id] == f {
 					delete(g.flights, id)
 				}
-				g.mu.Unlock()
+			} else {
+				f.expires = time.Now().Add(g.cfg.DedupeWindow)
 			}
+			g.mu.Unlock()
 			close(f.done)
 		}()
 	}
@@ -127,6 +168,16 @@ func (g *guard) charge(name string) (string, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.chargeLocked(name)
+}
+
+func (g *guard) refund(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.refundLocked(name)
+}
+
+func (g *guard) refundLocked(name string) {
+	g.spent -= g.cfg.Prices[name]
 }
 
 func (g *guard) chargeLocked(name string) (string, bool) {

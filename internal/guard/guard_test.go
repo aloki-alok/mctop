@@ -42,7 +42,7 @@ func upstreamTools() []*sdk.Tool {
 	obj := map[string]any{"type": "object"}
 	return []*sdk.Tool{
 		{Name: "search", InputSchema: obj, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}},
-		{Name: "send_sms", InputSchema: obj},
+		{Name: "send_sms", InputSchema: obj, Annotations: &sdk.ToolAnnotations{DestructiveHint: ptr(false)}},
 		{Name: "delete_repo", InputSchema: obj, Annotations: &sdk.ToolAnnotations{DestructiveHint: ptr(true)}},
 	}
 }
@@ -215,15 +215,79 @@ func TestAFailedWriteCanBeRetried(t *testing.T) {
 func TestExpiredWritesAreForgotten(t *testing.T) {
 	g := &guard{up: &fakeUpstream{tools: upstreamTools()}, cfg: Config{DedupeWindow: 20 * time.Millisecond}, flights: map[string]*flight{}}
 	for i := range 5 {
-		if _, err := g.once(context.Background(), "send_sms", map[string]any{"to": fmt.Sprint(i)}); err != nil {
+		if _, err := g.once(context.Background(), "s1", "send_sms", map[string]any{"to": fmt.Sprint(i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	time.Sleep(30 * time.Millisecond)
-	if _, err := g.once(context.Background(), "send_sms", map[string]any{"to": "fresh"}); err != nil {
+	if _, err := g.once(context.Background(), "s1", "send_sms", map[string]any{"to": "fresh"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(g.flights); n != 1 {
 		t.Fatalf("%d writes remembered, want only the fresh one", n)
+	}
+}
+
+func TestTwoAgentsSendingTheSameWriteBothRun(t *testing.T) {
+	up := &fakeUpstream{tools: upstreamTools()}
+	url := serve(t, up, Config{})
+	args := map[string]any{"to": "+15550100", "body": "standup in 5"}
+	for _, cs := range []*sdk.ClientSession{agent(t, url), agent(t, url)} {
+		if _, isErr, err := call(t, context.Background(), cs, "send_sms", args); err != nil || isErr {
+			t.Fatal(err)
+		}
+	}
+	if got := up.calls.Load(); got != 2 {
+		t.Fatalf("server ran %d writes, want one per agent", got)
+	}
+}
+
+func TestUnannotatedToolsAreDestructiveByTheSpec(t *testing.T) {
+	up := &fakeUpstream{tools: []*sdk.Tool{{Name: "mystery", InputSchema: map[string]any{"type": "object"}}}}
+	cs := agent(t, serve(t, up, Config{}))
+	text, _, err := call(t, context.Background(), cs, "mystery", nil)
+	if err != nil || !strings.Contains(text, "dry run") || up.calls.Load() != 0 {
+		t.Fatalf("result %q, calls %d; a tool with no hints is destructive per the MCP spec", text, up.calls.Load())
+	}
+}
+
+func TestAFailedCallIsRefunded(t *testing.T) {
+	up := &flakyUpstream{fakeUpstream: fakeUpstream{tools: upstreamTools()}}
+	up.failFirst.Store(true)
+	srv, err := New(context.Background(), up, Config{BudgetUSD: 0.5, Prices: map[string]float64{"send_sms": 0.5}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, nil))
+	t.Cleanup(ts.Close)
+	c := agent(t, ts.URL)
+	if _, isErr, _ := call(t, context.Background(), c, "send_sms", map[string]any{"to": "1"}); !isErr {
+		t.Fatal("first call should fail upstream")
+	}
+	if text, isErr, _ := call(t, context.Background(), c, "send_sms", map[string]any{"to": "1"}); isErr {
+		t.Fatalf("retry = %q; a failed call should not use up the budget", text)
+	}
+}
+
+func TestTheWindowStartsWhenTheWriteFinishes(t *testing.T) {
+	up := &fakeUpstream{tools: upstreamTools(), delay: 100 * time.Millisecond}
+	g := &guard{up: up, cfg: Config{DedupeWindow: 50 * time.Millisecond}, flights: map[string]*flight{}}
+	args := map[string]any{"to": "1"}
+	if _, err := g.once(context.Background(), "s1", "send_sms", args); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.once(context.Background(), "s1", "send_sms", args); err != nil {
+		t.Fatal(err)
+	}
+	if got := up.calls.Load(); got != 1 {
+		t.Fatalf("a retry right after a slow write ran it %d times, want once", got)
+	}
+}
+
+func TestNewRefusesConfigNamesTheServerLacks(t *testing.T) {
+	up := &fakeUpstream{tools: upstreamTools()}
+	_, err := New(context.Background(), up, Config{BudgetUSD: 1, Prices: map[string]float64{"sendsms": 0.5}, AllowDestructive: []string{"delet_repo"}})
+	if err == nil || !strings.Contains(err.Error(), "sendsms") || !strings.Contains(err.Error(), "delet_repo") {
+		t.Fatalf("err = %v, want both unknown names", err)
 	}
 }

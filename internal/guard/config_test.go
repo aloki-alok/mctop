@@ -40,3 +40,10 @@ func TestLoadConfigRefusesMistakes(t *testing.T) {
 		}
 	}
 }
+
+func TestAnEmptyConfigMeansNoLimits(t *testing.T) {
+	cfg, err := LoadConfig(writeConfig(t, ""))
+	if err != nil || cfg.BudgetUSD != 0 || len(cfg.Prices) != 0 {
+		t.Fatalf("cfg = %+v, %v", cfg, err)
+	}
+}

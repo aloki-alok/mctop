@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -87,6 +88,17 @@ func Guard(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 1
+	}
+	if tools, err := up.Tools(ctx); err == nil {
+		var dry []string
+		for _, t := range tools {
+			if guard.IsDestructive(t) && !slices.Contains(cfg.AllowDestructive, t.Name) {
+				dry = append(dry, t.Name)
+			}
+		}
+		if len(dry) > 0 {
+			fmt.Fprintf(os.Stderr, "mctop: dry run for %s; list a tool under allow_destructive to let it run\n", strings.Join(dry, ", "))
+		}
 	}
 
 	if a.http == "" {
