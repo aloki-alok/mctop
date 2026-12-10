@@ -75,6 +75,8 @@ func Guard(args []string) int {
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, flush := withTraces(ctx)
+	defer flush()
 	defer stop()
 	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()

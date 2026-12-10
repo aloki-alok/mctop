@@ -2,81 +2,16 @@ package trace
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"testing"
+
+	"github.com/aloki-alok/mctop/internal/trace/tracetest"
 )
 
-type Collector struct {
-	mu      sync.Mutex
-	Spans   []Received
-	Headers []http.Header
-}
-
-type Received struct {
-	TraceID, SpanID, ParentSpanID, Name string
-	Attrs                               map[string]any
-	Status                              int
-}
-
-func (c *Collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ResourceSpans []struct {
-			Resource struct {
-				Attributes []kv `json:"attributes"`
-			} `json:"resource"`
-			ScopeSpans []struct {
-				Spans []struct {
-					TraceID      string `json:"traceId"`
-					SpanID       string `json:"spanId"`
-					ParentSpanID string `json:"parentSpanId"`
-					Name         string `json:"name"`
-					Start        string `json:"startTimeUnixNano"`
-					End          string `json:"endTimeUnixNano"`
-					Attributes   []kv   `json:"attributes"`
-					Status       struct {
-						Code int `json:"code"`
-					} `json:"status"`
-				} `json:"spans"`
-			} `json:"scopeSpans"`
-		} `json:"resourceSpans"`
-	}
-	if r.URL.Path != "/v1/traces" || r.Header.Get("Content-Type") != "application/json" || json.NewDecoder(r.Body).Decode(&body) != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.Headers = append(c.Headers, r.Header.Clone())
-	for _, rs := range body.ResourceSpans {
-		for _, ss := range rs.ScopeSpans {
-			for _, s := range ss.Spans {
-				attrs := map[string]any{}
-				for _, a := range append(rs.Resource.Attributes, s.Attributes...) {
-					attrs[a.Key] = a.Value.any()
-				}
-				if s.Start == "" || s.End == "" {
-					http.Error(w, "missing times", http.StatusBadRequest)
-					return
-				}
-				c.Spans = append(c.Spans, Received{s.TraceID, s.SpanID, s.ParentSpanID, s.Name, attrs, s.Status.Code})
-			}
-		}
-	}
-	w.WriteHeader(http.StatusOK)
-}
-
-func (c *Collector) Received() []Received {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return append([]Received(nil), c.Spans...)
-}
-
 func TestATraceIsSentWhenItsRootEnds(t *testing.T) {
-	col := &Collector{}
+	col := &tracetest.Collector{}
 	ts := httptest.NewServer(col)
 	defer ts.Close()
 	tr := New(ts.URL, map[string]string{"x-team": "a"})
@@ -122,7 +57,7 @@ func TestATraceIsSentWhenItsRootEnds(t *testing.T) {
 }
 
 func TestTwoRootsAreTwoTraces(t *testing.T) {
-	col := &Collector{}
+	col := &tracetest.Collector{}
 	ts := httptest.NewServer(col)
 	defer ts.Close()
 	tr := New(ts.URL, nil)

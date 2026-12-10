@@ -3,6 +3,7 @@ package guard
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aloki-alok/mctop/internal/trace"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -31,8 +33,9 @@ type Config struct {
 }
 
 type guard struct {
-	up  Upstream
-	cfg Config
+	up     Upstream
+	cfg    Config
+	tracer *trace.Tracer
 
 	mu      sync.Mutex
 	spent   float64
@@ -57,7 +60,7 @@ func New(ctx context.Context, up Upstream, cfg Config) (*sdk.Server, error) {
 	if unknown := unknownNames(tools, cfg); len(unknown) > 0 {
 		return nil, fmt.Errorf("the guard config names tools the server does not have: %s", strings.Join(unknown, ", "))
 	}
-	g := &guard{up: up, cfg: cfg, flights: map[string]*flight{}}
+	g := &guard{up: up, cfg: cfg, flights: map[string]*flight{}, tracer: trace.From(ctx)}
 	srv := sdk.NewServer(&sdk.Implementation{Name: "mctop-guard", Version: "1"}, nil)
 	for _, t := range tools {
 		srv.AddTool(t, g.handler(t))
@@ -68,28 +71,45 @@ func New(ctx context.Context, up Upstream, cfg Config) (*sdk.Server, error) {
 func (g *guard) handler(t *sdk.Tool) sdk.ToolHandler {
 	readOnly := t.Annotations != nil && t.Annotations.ReadOnlyHint
 	dryRun := IsDestructive(t) && !slices.Contains(g.cfg.AllowDestructive, t.Name)
+	call := g.call(t.Name, readOnly, dryRun)
 	return func(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+		ctx, span := trace.Start(trace.With(ctx, g.tracer), "tools/call "+t.Name)
+		span.Set("mcp.method.name", "tools/call")
+		span.Set("gen_ai.tool.name", t.Name)
+		res, outcome, err := call(ctx, req)
+		span.Set("mctop.guard.outcome", outcome)
+		status := err
+		if err == nil && res != nil && res.IsError {
+			status = errors.New(outcome)
+		}
+		span.End(status)
+		return res, err
+	}
+}
+
+func (g *guard) call(name string, readOnly, dryRun bool) func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, string, error) {
+	return func(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, string, error) {
 		args := map[string]any{}
 		if len(req.Params.Arguments) > 0 {
 			if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
-				return textResult("invalid arguments: "+err.Error(), true), nil
+				return textResult("invalid arguments: "+err.Error(), true), "invalid arguments", nil
 			}
 		}
 		if dryRun {
 			shown, _ := json.Marshal(args)
-			return textResult(fmt.Sprintf("dry run: %s can change or delete data, so mctop guard did not call it. It would have run with %s. A person can allow it in the guard config.", t.Name, shown), false), nil
+			return textResult(fmt.Sprintf("dry run: %s can change or delete data, so mctop guard did not call it. It would have run with %s. A person can allow it in the guard config.", name, shown), false), "dry run", nil
 		}
 		if readOnly {
-			if msg, ok := g.charge(t.Name); !ok {
-				return textResult(msg, true), nil
+			if msg, ok := g.charge(name); !ok {
+				return textResult(msg, true), "over budget", nil
 			}
-			res, err := g.up.Call(ctx, t.Name, args)
+			res, err := g.up.Call(ctx, name, args)
 			if err != nil || res.IsError {
-				g.refund(t.Name)
+				g.refund(name)
 			}
-			return res, err
+			return res, "called", err
 		}
-		return g.once(ctx, req.Session.ID(), t.Name, args)
+		return g.once(ctx, req.Session.ID(), name, args)
 	}
 }
 
@@ -118,7 +138,7 @@ func unknownNames(tools []*sdk.Tool, cfg Config) []string {
 	return unknown
 }
 
-func (g *guard) once(ctx context.Context, session, name string, args map[string]any) (*sdk.CallToolResult, error) {
+func (g *guard) once(ctx context.Context, session, name string, args map[string]any) (*sdk.CallToolResult, string, error) {
 	key, _ := json.Marshal(args)
 	id := session + " " + name + " " + string(key)
 
@@ -133,7 +153,7 @@ func (g *guard) once(ctx context.Context, session, name string, args map[string]
 	if !ok {
 		if msg, paid := g.chargeLocked(name); !paid {
 			g.mu.Unlock()
-			return textResult(msg, true), nil
+			return textResult(msg, true), "over budget", nil
 		}
 		f = &flight{done: make(chan struct{}), expires: now.Add(g.cfg.DedupeWindow)}
 		g.flights[id] = f
@@ -154,13 +174,17 @@ func (g *guard) once(ctx context.Context, session, name string, args map[string]
 			close(f.done)
 		}()
 	}
+	outcome := "called"
+	if ok {
+		outcome = "repeat"
+	}
 	g.mu.Unlock()
 
 	select {
 	case <-f.done:
-		return f.res, f.err
+		return f.res, outcome, f.err
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, outcome, ctx.Err()
 	}
 }
 

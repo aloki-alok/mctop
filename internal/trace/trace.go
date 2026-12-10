@@ -116,6 +116,12 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
+func (s *Span) Rename(name string) {
+	if s != nil {
+		s.name = name
+	}
+}
+
 func (s *Span) Set(key string, value any) {
 	if s == nil {
 		return
@@ -260,20 +266,6 @@ type value struct {
 	Bool   *bool    `json:"boolValue,omitempty"`
 	Int    *string  `json:"intValue,omitempty"`
 	Double *float64 `json:"doubleValue,omitempty"`
-}
-
-func (v value) any() any {
-	switch {
-	case v.String != nil:
-		return *v.String
-	case v.Bool != nil:
-		return *v.Bool
-	case v.Int != nil:
-		return *v.Int
-	case v.Double != nil:
-		return *v.Double
-	}
-	return nil
 }
 
 func valueOf(x any) value {
