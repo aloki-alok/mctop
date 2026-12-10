@@ -21,8 +21,9 @@ const (
 )
 
 var (
-	readVerbs  = []string{"get", "read"}
-	sizeParams = []string{"view", "field", "select", "range", "page", "cursor", "limit", "offset", "max", "line", "length", "depth", "detail", "verbose", "count", "start", "column", "include", "exclude"}
+	readVerbs = []string{"get", "read"}
+	sizeWords = []string{"view", "field", "fields", "select", "range", "page", "cursor", "limit", "offset", "max", "line", "lines", "length", "depth", "detail", "verbose", "count", "start", "columns", "include", "exclude", "before", "after"}
+	idWords   = []string{"id", "ids"}
 )
 
 type Severity string
@@ -162,15 +163,27 @@ func toolFindings(t *sdk.Tool, n int) []Finding {
 }
 
 func readsWithoutSizeControl(t *sdk.Tool) bool {
-	if !slices.ContainsFunc(nameWords(t.Name), func(w string) bool { return slices.Contains(readVerbs, w) }) {
+	if !isReadName(nameWords(t.Name)) {
 		return false
 	}
 	for name := range properties(t.InputSchema) {
-		if _, ok := containsAny(name, sizeParams); ok {
+		words := nameWords(name)
+		if !slices.Contains(idWords, words[len(words)-1]) && slices.ContainsFunc(words, inSet(sizeWords)) {
 			return false
 		}
 	}
 	return true
+}
+
+func isReadName(words []string) bool {
+	if slices.Contains(words, "or") {
+		return false
+	}
+	return slices.Contains(readVerbs, words[0]) || len(words) == 2 && slices.Contains(readVerbs, words[1])
+}
+
+func inSet(set []string) func(string) bool {
+	return func(w string) bool { return slices.Contains(set, w) }
 }
 
 func nameWords(name string) []string {

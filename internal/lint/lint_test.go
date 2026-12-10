@@ -175,7 +175,11 @@ func TestReadToolWithoutSizeControl(t *testing.T) {
 		tool.InputSchema = map[string]any{"type": "object", "properties": props}
 		return tool
 	}
-	flagged := []*sdk.Tool{withParams("get_page", "slug"), withParams("readFile", "path"), withParams("issue-get", "id")}
+	flagged := []*sdk.Tool{
+		withParams("get_page", "slug"), withParams("readFile", "path"), withParams("issue-get", "id"),
+		withParams("get_page", "page_id"), withParams("get_account", "account_id"),
+		withParams("get_review", "review_id"), withParams("get_event", "timeline_id"),
+	}
 	clean := []*sdk.Tool{
 		withParams("get_page", "slug", "page"),
 		withParams("read_file", "path", "line_range"),
@@ -183,6 +187,9 @@ func TestReadToolWithoutSizeControl(t *testing.T) {
 		withParams("get_doc", "id", "view"),
 		withParams("list_issues", "repo"),
 		withParams("target_status", "id"),
+		withParams("mark_as_read", "id"),
+		withParams("get_or_create_user", "email"),
+		withParams("list_read_receipts", "id"),
 	}
 	for _, tool := range flagged {
 		r := Lint(Server{ProtocolVersion: LatestProtocol, Tools: []*sdk.Tool{tool}})

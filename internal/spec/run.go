@@ -13,7 +13,14 @@ import (
 
 const defaultReplyTokens = 10_000
 
-var cutMarker = regexp.MustCompile(`(?i)[\[(<]\s*(?:\w+\s+)?truncated\b[^\])>\n]{0,40}[\])>]|(?:\.\.\.|…)\s*\d+\s+(?:more\s+)?(?:chars|characters|bytes)\b`)
+var cutMarker = regexp.MustCompile(`(?im)` + strings.Join([]string{
+	`(?:\.\.\.|…)\s*[\[(<]\s*(?:\w+\s+)?truncated\b[^\])>\n]{0,40}[\])>]`,
+	`[\[(<]\s*(?:(?:\.\.\.|…)\s*)?(?:\w+\s+)?truncated\s+\d+[^\])>\n]{0,30}[\])>]`,
+	`(?:^|\s)[\[(<]\s*(?:\w+\s+)?truncated[^\])>\n]{0,40}[\])>]\s*(?:"|$)`,
+	`[\[(<]\s*\d+\s+(?:more\s+)?(?:chars|characters|bytes|lines)\s+(?:omitted|truncated|cut|clipped)\s*[\])>]`,
+	`<response clipped>`,
+	`(?:\.\.\.|…)\s*\d+\s+(?:more\s+)?(?:chars|characters|bytes)\b`,
+}, "|"))
 
 const replyFix = "return whole parts and name the next call (a cursor, a range or a page)"
 
@@ -27,10 +34,34 @@ func Run(ctx context.Context, c *mcpclient.Client, s *Spec) []Result {
 	var results []Result
 	results = append(results, checkTools(ctx, c, s.Expect.Tools)...)
 	results = append(results, checkSchemas(ctx, c, s.Expect.Schemas)...)
-	for _, call := range s.Calls {
-		results = append(results, CheckCall(ctx, c, call))
+	return append(results, runCalls(ctx, c, s.Calls)...)
+}
+
+func runCalls(ctx context.Context, c Caller, calls []Call) []Result {
+	results := make([]Result, len(calls))
+	for i, call := range calls {
+		r, output := assertCall(ctx, c, call)
+		if r.Pass && expectsSuccess(call) {
+			if problem := replyProblem(output, call.Assert.MaxTokens); problem != "" {
+				r.Pass, r.Detail = false, problem
+			}
+		}
+		results[i] = r
 	}
 	return results
+}
+
+func replyProblem(output string, budget int) string {
+	if marker := strings.TrimSpace(cutMarker.FindString(output)); marker != "" {
+		return fmt.Sprintf("the reply cuts text in place (%q), so an agent that writes it back loses data; fix: %s", marker, replyFix)
+	}
+	if budget == 0 {
+		budget = defaultReplyTokens
+	}
+	if n := (len(output) + 3) / 4; n > budget {
+		return fmt.Sprintf("the reply is about %d tokens, over the %d-token budget; fix: %s", n, budget, replyFix)
+	}
+	return ""
 }
 
 func checkTools(ctx context.Context, c *mcpclient.Client, want []string) []Result {
@@ -98,33 +129,31 @@ type Caller interface {
 }
 
 func CheckCall(ctx context.Context, c Caller, call Call) Result {
+	r, _ := assertCall(ctx, c, call)
+	return r
+}
+
+func expectsSuccess(call Call) bool {
+	return call.Assert.NotError == nil || *call.Assert.NotError
+}
+
+func assertCall(ctx context.Context, c Caller, call Call) (Result, string) {
 	name := "call " + call.Tool
 	res, err := c.Call(ctx, call.Tool, call.Args)
 	if err != nil {
-		return Result{Name: name, Pass: false, Detail: "call failed: " + err.Error()}
+		return Result{Name: name, Pass: false, Detail: "call failed: " + err.Error()}, ""
 	}
 
 	output := mcpclient.RenderContent(res.Content)
-	wantNoError := call.Assert.NotError == nil || *call.Assert.NotError
 	switch {
-	case wantNoError && res.IsError:
-		return Result{Name: name, Pass: false, Detail: "tool returned an error: " + output}
-	case !wantNoError && !res.IsError:
-		return Result{Name: name, Pass: false, Detail: "expected an error but the call succeeded"}
+	case expectsSuccess(call) && res.IsError:
+		return Result{Name: name, Pass: false, Detail: "tool returned an error: " + output}, output
+	case !expectsSuccess(call) && !res.IsError:
+		return Result{Name: name, Pass: false, Detail: "expected an error but the call succeeded"}, output
 	}
 
 	if call.Assert.Contains != "" && !strings.Contains(output, call.Assert.Contains) {
-		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("result does not contain %q", call.Assert.Contains)}
+		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("result does not contain %q", call.Assert.Contains)}, output
 	}
-	if marker := cutMarker.FindString(output); marker != "" {
-		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("the reply cuts text in place (%q), so an agent that writes it back loses data; fix: %s", marker, replyFix)}
-	}
-	budget := call.Assert.MaxTokens
-	if budget == 0 {
-		budget = defaultReplyTokens
-	}
-	if n := (len(output) + 3) / 4; n > budget {
-		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("the reply is about %d tokens, over the %d-token budget; fix: %s", n, budget, replyFix)}
-	}
-	return Result{Name: name, Pass: true, Detail: "ok"}
+	return Result{Name: name, Pass: true, Detail: "ok"}, output
 }
