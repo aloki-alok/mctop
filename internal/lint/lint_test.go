@@ -168,3 +168,44 @@ func TestTokensSumEveryTool(t *testing.T) {
 		t.Fatalf("tokens %d, want about %d bytes / 4", r.Tokens, bytes)
 	}
 }
+
+func TestReadToolWithoutSizeControl(t *testing.T) {
+	withParams := func(name string, params ...string) *sdk.Tool {
+		tool := goodTool("a")
+		tool.Name = name
+		props := map[string]any{}
+		for _, p := range params {
+			props[p] = map[string]any{"type": "string", "description": "a value"}
+		}
+		tool.InputSchema = map[string]any{"type": "object", "properties": props}
+		return tool
+	}
+	flagged := []*sdk.Tool{
+		withParams("get_page", "slug"), withParams("readFile", "path"), withParams("issue-get", "id"),
+		withParams("get_page", "page_id"), withParams("get_account", "account_id"),
+		withParams("get_review", "review_id"), withParams("get_event", "timeline_id"),
+	}
+	clean := []*sdk.Tool{
+		withParams("get_page", "slug", "page"),
+		withParams("read_file", "path", "line_range"),
+		withParams("getIssue", "id", "fields"),
+		withParams("get_doc", "id", "view"),
+		withParams("list_issues", "repo"),
+		withParams("target_status", "id"),
+		withParams("mark_as_read", "id"),
+		withParams("get_or_create_user", "email"),
+		withParams("list_read_receipts", "id"),
+	}
+	for _, tool := range flagged {
+		r := Lint(Server{ProtocolVersion: LatestProtocol, Tools: []*sdk.Tool{tool}})
+		if !slices.Contains(rulesFor(r, tool.Name), "no-size-control") {
+			t.Errorf("%s findings %v, want no-size-control", tool.Name, rulesFor(r, tool.Name))
+		}
+	}
+	for _, tool := range clean {
+		r := Lint(Server{ProtocolVersion: LatestProtocol, Tools: []*sdk.Tool{tool}})
+		if got := rulesFor(r, tool.Name); len(got) != 0 {
+			t.Errorf("%s got findings %v", tool.Name, got)
+		}
+	}
+}

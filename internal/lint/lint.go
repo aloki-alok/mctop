@@ -20,6 +20,12 @@ const (
 	minOverlapWords     = 4
 )
 
+var (
+	readVerbs = []string{"get", "read"}
+	sizeWords = []string{"view", "field", "fields", "select", "range", "page", "cursor", "limit", "offset", "max", "line", "lines", "length", "depth", "detail", "verbose", "count", "start", "columns", "include", "exclude", "before", "after"}
+	idWords   = []string{"id", "ids"}
+)
+
 type Severity string
 
 const (
@@ -145,11 +151,60 @@ func toolFindings(t *sdk.Tool, n int) []Finding {
 		add("no-annotations", Low, "no annotations, so a client cannot tell reads from writes",
 			"set readOnlyHint, destructiveHint and idempotentHint")
 	}
+	if readsWithoutSizeControl(t) {
+		add("no-size-control", Low, "a read tool with no argument to choose how much comes back, so a big record overflows the agent's context",
+			"add a view, a field list, a range or a page, return whole parts, and name the next call")
+	}
 	if n > heavyToolTokens {
 		add("heavy-tool", Medium, fmt.Sprintf("this tool costs about %d tokens on every agent turn", n),
 			"shorten the description and move examples into the parameter descriptions")
 	}
 	return fs
+}
+
+func readsWithoutSizeControl(t *sdk.Tool) bool {
+	if !isReadName(nameWords(t.Name)) {
+		return false
+	}
+	for name := range properties(t.InputSchema) {
+		words := nameWords(name)
+		if !slices.Contains(idWords, words[len(words)-1]) && slices.ContainsFunc(words, inSet(sizeWords)) {
+			return false
+		}
+	}
+	return true
+}
+
+func isReadName(words []string) bool {
+	if slices.Contains(words, "or") {
+		return false
+	}
+	return slices.Contains(readVerbs, words[0]) || len(words) == 2 && slices.Contains(readVerbs, words[1])
+}
+
+func inSet(set []string) func(string) bool {
+	return func(w string) bool { return slices.Contains(set, w) }
+}
+
+func nameWords(name string) []string {
+	var words []string
+	start := 0
+	runes := []rune(name)
+	for i, r := range runes {
+		switch {
+		case r == '_' || r == '-' || r == '.' || r == ' ':
+			words = append(words, string(runes[start:i]))
+			start = i + 1
+		case unicode.IsUpper(r) && i > start:
+			words = append(words, string(runes[start:i]))
+			start = i
+		}
+	}
+	words = append(words, string(runes[start:]))
+	for i, w := range words {
+		words[i] = strings.ToLower(w)
+	}
+	return words
 }
 
 func undocumentedParams(schema any) []string {
