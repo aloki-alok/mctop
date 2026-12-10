@@ -11,6 +11,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/aloki-alok/mctop/internal/eval"
+	"github.com/aloki-alok/mctop/internal/fix"
 	"github.com/aloki-alok/mctop/internal/lint"
 	"github.com/aloki-alok/mctop/internal/spec"
 	"github.com/aloki-alok/mctop/mcpclient"
@@ -72,6 +73,13 @@ type evalIn struct {
 	Chaos     []string `json:"chaos,omitempty" jsonschema:"faults to inject on the first call of each tool, each reported as its own row: timeout, rate-limit, duplicate (the call lands but reports a timeout), partial, slow"`
 }
 
+type fixIn struct {
+	TasksPath string `json:"tasks_path" jsonschema:"absolute path to a tasks YAML file, in the same format as eval; tasks with expect.check are refused"`
+	Model     string `json:"model" jsonschema:"the agent model to improve the tools for, as provider:name"`
+	Proposer  string `json:"proposer,omitempty" jsonschema:"the model that writes the patch; defaults to model"`
+	Runs      int    `json:"runs,omitempty" jsonschema:"runs per task; runs x tasks x 2 (before and after) must be at most 20; defaults to the file's runs, or 5"`
+}
+
 type evalFailure struct {
 	Task       string `json:"task"`
 	Model      string `json:"model"`
@@ -110,6 +118,8 @@ func newMCPServer(version string) *sdk.Server {
 		Description: "Call one tool on an MCP server with arguments and return its text and structured result, and whether it reported an error."}, callTool)
 	sdk.AddTool(srv, &sdk.Tool{Name: "run_spec", Annotations: notes("Run an MCP contract"),
 		Description: "Run a spec YAML contract against the MCP server it names: expected tools, pinned schemas and asserted calls. Returns each check with pass or fail."}, runSpecTool)
+	sdk.AddTool(srv, &sdk.Tool{Name: "fix", Annotations: notes("Improve an MCP server's tool descriptions"),
+		Description: "Run the tasks in a tasks YAML file, have a model propose new tool names and descriptions from the failures, then rerun the tasks with them. Returns the patch, the pass rate before and after with 95% ranges, and accepted: true only when the after range is wholly above the before range. Does not change the server. Needs the model's API key in the environment."}, fixTool)
 	sdk.AddTool(srv, &sdk.Tool{Name: "eval", Annotations: notes("Measure how often agents succeed"),
 		Description: "Run real models on the tasks in a tasks YAML file against the MCP server it names, and return the pass rate per task and model with a 95% range, plus each failure's kind and transcript path. Needs the model's API key in the environment."}, evalTool)
 	return srv
@@ -267,4 +277,19 @@ func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.Call
 		out.Failures = append(out.Failures, f)
 	}
 	return nil, out, nil
+}
+
+func fixTool(ctx context.Context, _ *sdk.CallToolRequest, in fixIn) (*sdk.CallToolResult, fix.Result, error) {
+	if in.Model == "" {
+		return nil, fix.Result{}, fmt.Errorf("name a model, such as openai:gpt-4.1-mini")
+	}
+	if in.Proposer == "" {
+		in.Proposer = in.Model
+	}
+	writer, err := eval.ParseModel(in.Proposer)
+	if err != nil {
+		return nil, fix.Result{}, err
+	}
+	res, err := fixSuite(ctx, in.TasksPath, in.Model, writer, in.Runs, maxEvalRuns)
+	return nil, res, err
 }

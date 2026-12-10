@@ -62,7 +62,7 @@ func Summarize(runs []Run, prices map[string]Price) Report {
 	for i := range stats {
 		s := &stats[i]
 		s.Rate = float64(s.Passes) / float64(s.Runs)
-		s.Low, s.High = wilson(s.Passes, s.Runs)
+		s.Low, s.High = Wilson(s.Passes, s.Runs)
 		n := float64(s.Runs)
 		s.AvgInputTokens /= n
 		s.AvgOutputTokens /= n
@@ -78,7 +78,7 @@ func Summarize(runs []Run, prices map[string]Price) Report {
 
 const z95 = 1.959964
 
-func wilson(passes, runs int) (low, high float64) {
+func Wilson(passes, runs int) (low, high float64) {
 	if runs == 0 {
 		return 0, 0
 	}
