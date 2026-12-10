@@ -46,20 +46,39 @@ func Run(ctx context.Context, srv eval.Server, tasks []eval.Task, agent, propose
 	}
 	var res Result
 	res.Before, res.Failures = score(ctx, srv, tasks, agent, runs)
-	turn, err := proposer.Next(ctx, []eval.Message{{Role: eval.RoleUser, Text: prompt(tools, tasks, res.Failures)}}, nil)
-	if err != nil {
-		return res, fmt.Errorf("propose a patch: %w", err)
-	}
-	if res.Patch, err = parsePatch(turn.Text); err != nil {
-		return res, err
-	}
-	patched, err := apply(srv, tools, res.Patch)
+	patch, patched, err := propose(ctx, proposer, srv, tools, prompt(tools, tasks, res.Failures))
 	if err != nil {
 		return res, err
 	}
+	res.Patch = patch
 	res.After, _ = score(ctx, patched, renameExpected(tasks, res.Patch), agent, runs)
 	res.Accepted = res.After.Low > res.Before.High
 	return res, nil
+}
+
+const proposeAttempts = 2
+
+func propose(ctx context.Context, proposer eval.Model, srv eval.Server, tools []*sdk.Tool, ask string) (Patch, eval.Server, error) {
+	msgs := []eval.Message{{Role: eval.RoleUser, Text: ask}}
+	var lastErr error
+	for range proposeAttempts {
+		turn, err := proposer.Next(ctx, msgs, nil)
+		if err != nil {
+			return Patch{}, nil, fmt.Errorf("propose a patch: %w", err)
+		}
+		patch, err := parsePatch(turn.Text)
+		if err == nil {
+			var patched eval.Server
+			if patched, err = apply(srv, tools, patch); err == nil {
+				return patch, patched, nil
+			}
+		}
+		lastErr = err
+		msgs = append(msgs,
+			eval.Message{Role: eval.RoleAssistant, Text: turn.Text},
+			eval.Message{Role: eval.RoleUser, Text: "That patch was refused: " + err.Error() + ". Reply again with only the JSON object, with every description a string."})
+	}
+	return Patch{}, nil, lastErr
 }
 
 func score(ctx context.Context, srv eval.Server, tasks []eval.Task, agent eval.Model, runs int) (Score, []string) {

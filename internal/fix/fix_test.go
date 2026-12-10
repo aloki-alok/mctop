@@ -127,3 +127,37 @@ func TestAnEmptyResultHasNoNulls(t *testing.T) {
 		t.Fatalf("result %+v, %v; want empty, not nil, failures and tools", res, err)
 	}
 }
+
+type sequenceProposer struct {
+	replies []string
+	seen    []string
+}
+
+func (s *sequenceProposer) Name() string { return "fake:seq" }
+func (s *sequenceProposer) Next(_ context.Context, msgs []eval.Message, _ []eval.ToolDef) (eval.Turn, error) {
+	s.seen = append(s.seen, msgs[len(msgs)-1].Text)
+	reply := s.replies[0]
+	s.replies = s.replies[1:]
+	return eval.Turn{Text: reply}, nil
+}
+
+func TestABadPatchGetsOneRetryWithTheError(t *testing.T) {
+	p := &sequenceProposer{replies: []string{
+		`{"tools": {"add": {"params": {"a": 1}}}}`,
+		`{"tools": {"add": {"description": "Add two numbers a and b."}}}`,
+	}}
+	res, err := Run(context.Background(), &adder{}, []eval.Task{addTask}, literalAgent{}, p, 8)
+	if err != nil || !res.Accepted {
+		t.Fatalf("result %+v, %v; want the retried patch accepted", res, err)
+	}
+	if len(p.seen) != 2 || !strings.Contains(p.seen[1], "cannot unmarshal") {
+		t.Fatalf("the retry should carry the error, saw %q", p.seen)
+	}
+}
+
+func TestTwoBadPatchesStop(t *testing.T) {
+	p := &sequenceProposer{replies: []string{"no json", `{"tools": {"nope": {}}}`}}
+	if _, err := Run(context.Background(), &adder{}, []eval.Task{addTask}, literalAgent{}, p, 1); err == nil || !strings.Contains(err.Error(), "nope") {
+		t.Fatalf("err = %v, want the second error", err)
+	}
+}
