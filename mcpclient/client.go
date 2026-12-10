@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -94,6 +95,13 @@ func (c *Client) Server() (name, version string) {
 	return "", ""
 }
 
+func (c *Client) ProtocolVersion() string {
+	if r := c.sess.InitializeResult(); r != nil {
+		return r.ProtocolVersion
+	}
+	return ""
+}
+
 // HasResources reports whether the server advertised the resources capability.
 // Calling resources/list on a server that lacks it can error and, over HTTP,
 // tear down the session, so callers gate on this.
@@ -110,29 +118,28 @@ func (c *Client) HasPrompts() bool {
 
 // Tools lists the server's tools.
 func (c *Client) Tools(ctx context.Context) ([]*sdk.Tool, error) {
-	res, err := c.sess.ListTools(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	return res.Tools, nil
+	return collect(c.sess.Tools(ctx, nil))
 }
 
 // Resources lists the server's resources.
 func (c *Client) Resources(ctx context.Context) ([]*sdk.Resource, error) {
-	res, err := c.sess.ListResources(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	return res.Resources, nil
+	return collect(c.sess.Resources(ctx, nil))
 }
 
 // Prompts lists the server's prompts.
 func (c *Client) Prompts(ctx context.Context) ([]*sdk.Prompt, error) {
-	res, err := c.sess.ListPrompts(ctx, nil)
-	if err != nil {
-		return nil, err
+	return collect(c.sess.Prompts(ctx, nil))
+}
+
+func collect[T any](items iter.Seq2[T, error]) ([]T, error) {
+	var out []T
+	for item, err := range items {
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, item)
 	}
-	return res.Prompts, nil
+	return out, nil
 }
 
 // Call invokes a tool by name with JSON-able arguments and returns the result.

@@ -56,6 +56,8 @@ func run(args []string) int {
 		return cli.Record(args[1:])
 	case "eval":
 		return cli.Eval(args[1:])
+	case "lint":
+		return cli.Lint(args[1:])
 	default:
 		return cli.TUI(args)
 	}
@@ -89,6 +91,7 @@ func usage(w *os.File) {
 Usage:
   mctop <target>              open the TUI against a server
   mctop ls <target>           list tools, resources, and prompts
+  mctop lint <target>         score the tool list for agents, no API key needed
   mctop call <target> <tool>  call one tool and print the result
   mctop test <spec.yaml>      run a contract, exit 0 on pass, 1 on fail
   mctop record <target>       browse a server and save the calls as a spec (-o spec.yaml)
