@@ -2,6 +2,20 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.19.0 (2026-12-10)
+
+- `mctop lint` flags prompt injection, data exfiltration, hidden Unicode, leaked secrets, credential parameters, and command and URL inputs with no limits.
+- `expect.check` in eval tasks calls a tool after the run and fails the run when the server's state is wrong, even if the agent claimed success.
+- `mctop eval --chaos timeout,rate-limit,duplicate,partial,slow` shows how agents cope when the server misbehaves, including writes that land twice.
+- `mctop guard <target>` sits in front of a server with a spend budget, dry runs for tools that can change or delete data, and once-only writes.
+- `mctop gen <openapi.yaml>` serves an OpenAPI spec as an MCP server, with one tool per endpoint or per task.
+- `mctop wait <target>` adds a `wait_for_event` tool that returns when a webhook arrives or the server reports a change, so agents stop polling. Eval reports `polls`.
+- `mctop fix <tasks.yaml>` proposes clearer tool names and descriptions from eval failures, and keeps them only when agents pass beyond the run-to-run spread. `--patch` measures a patch you wrote.
+- `mctop eval --mode tools,code` compares direct tool calls with JavaScript written against a typed SDK, in a sandbox.
+- `mctop eval --badge badge.svg` writes an agent-ready badge for your README.
+- Eval, chaos, fix and guard runs send OpenTelemetry traces when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+- The `mctop mcp` server gains a `fix` tool, and its `eval` tool takes `chaos` and `modes`.
+
 ## v0.18.0 (2026-12-10)
 
 - `mctop lint <target>` scores a server's tool list out of 100 for agents in seconds, with no API key. Each finding names its tool and a fix. `--min-score` gates CI.
