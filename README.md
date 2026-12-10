@@ -328,6 +328,13 @@ mctop eval tasks.yaml --model openai:gpt-4.1-mini
 
 `--server` is the name the server has in Claude Code. Tool names are recorded as Claude Code shows them, with characters other than letters, digits, `_` and `-` turned into `_`. Edit the file to tighten any task before you run it.
 
+### Show an agent-ready badge
+
+`--badge badge.svg` writes a badge with the share of runs that passed, counting
+runs without chaos faults: green from 80%, yellow from 50%, red below. Commit it
+and add `![agent-ready](badge.svg)` to your README, or write it from CI so it
+stays current.
+
 ## Fix tool descriptions that mislead agents
 
 `mctop eval` shows where agents fail. `mctop fix` proposes new tool names and
