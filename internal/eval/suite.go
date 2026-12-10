@@ -29,8 +29,9 @@ type Task struct {
 }
 
 type Expect struct {
-	Tools          []string `yaml:"tools,omitempty"`
-	AnswerContains string   `yaml:"answer_contains,omitempty"`
+	Tools          []string   `yaml:"tools,omitempty"`
+	AnswerContains string     `yaml:"answer_contains,omitempty"`
+	Check          *spec.Call `yaml:"check,omitempty"`
 }
 
 func Load(path string) (*Suite, error) {

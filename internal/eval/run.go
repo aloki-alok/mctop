@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aloki-alok/mctop/internal/spec"
 	"github.com/aloki-alok/mctop/mcpclient"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -31,12 +32,13 @@ type Run struct {
 type FailKind string
 
 const (
-	WrongTool   FailKind = "wrong tool"
-	ToolError   FailKind = "tool error"
-	GaveUp      FailKind = "gave up"
-	WrongAnswer FailKind = "wrong answer"
-	StepLimit   FailKind = "step limit"
-	Errored     FailKind = "error"
+	WrongTool      FailKind = "wrong tool"
+	ToolError      FailKind = "tool error"
+	GaveUp         FailKind = "gave up"
+	WrongAnswer    FailKind = "wrong answer"
+	StepLimit      FailKind = "step limit"
+	ClaimedSuccess FailKind = "claimed success"
+	Errored        FailKind = "error"
 )
 
 type Failure struct {
@@ -109,6 +111,9 @@ func runTask(ctx context.Context, srv Server, model Model, task Task, run Run) R
 
 		if len(turn.Calls) == 0 {
 			run.Failure = judge(task.Expect, attempts, turn.Text, run.Steps)
+			if run.Failure == nil && task.Expect.Check != nil {
+				run.Failure = confirm(ctx, srv, *task.Expect.Check, run.Steps)
+			}
 			run.Pass = run.Failure == nil
 			return run
 		}
@@ -181,6 +186,13 @@ func judge(want Expect, attempts []attempt, answer string, finalStep int) *Failu
 
 	if want.AnswerContains != "" && !strings.Contains(strings.ToLower(answer), strings.ToLower(want.AnswerContains)) {
 		return &Failure{Kind: WrongAnswer, Step: finalStep, Detail: fmt.Sprintf("answer does not contain %q", want.AnswerContains)}
+	}
+	return nil
+}
+
+func confirm(ctx context.Context, srv Server, check spec.Call, step int) *Failure {
+	if r := spec.CheckCall(ctx, srv, check); !r.Pass {
+		return &Failure{Kind: ClaimedSuccess, Step: step, Detail: fmt.Sprintf("the agent reported success, but check %s: %s", check.Tool, r.Detail)}
 	}
 	return nil
 }

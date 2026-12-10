@@ -222,12 +222,27 @@ add-then-echo  openai:qwen2.5-0.5b  1/5      20%  4-62%      633/47         $0.0
 ```
 
 Each failed run names the step it broke at and why: `wrong tool`, `tool
-error` (bad arguments or a server failure, with its message), `gave up`, `wrong answer`, or `step limit`. Its full transcript is
+error` (bad arguments or a server failure, with its message), `gave up`, `wrong answer`, `claimed success`, or `step limit`. Its full transcript is
 saved under `.mctop/eval/` (`--transcripts DIR` to change). Above, the model
 said "the sum is 42, which is echoed back" without ever calling `echo`.
 
 The range is a 95% confidence interval for the true pass rate, so you can tell
 a real change from luck. More runs narrow it.
+
+An agent can say it did something it did not do. Add a `check` to a task, and
+mctop calls that tool itself once the agent answers. If the check does not
+confirm the outcome, the run fails as `claimed success`:
+
+```yaml
+  - name: book
+    prompt: "Book the 15:00 slot."
+    expect:
+      tools: [book]
+      check:
+        tool: list_bookings
+        assert:
+          contains: "15:00"
+```
 
 - `openai:<model>` works with any OpenAI-compatible API. It reads
   `OPENAI_API_KEY`, and `OPENAI_BASE_URL` points it at OpenRouter, Ollama,
