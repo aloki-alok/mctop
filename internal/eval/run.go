@@ -28,6 +28,7 @@ type Run struct {
 	Duration        time.Duration `json:"duration_ns"`
 	Fault           Fault         `json:"fault,omitempty"`
 	DuplicateWrites int           `json:"duplicate_writes,omitempty"`
+	Polls           int           `json:"polls"`
 	Transcript      []Message     `json:"transcript"`
 }
 
@@ -104,6 +105,7 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 
 	run.Transcript = []Message{{Role: RoleUser, Text: task.Prompt}}
 	var attempts []attempt
+	lastResult := map[string]string{}
 	for run.Steps < task.MaxSteps {
 		run.Steps++
 		turn, err := model.Next(ctx, run.Transcript, defs)
@@ -128,12 +130,21 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 			if !known {
 				name = call.Name
 			}
+			key := callKey(name, call.Args)
 			result := callTool(ctx, agent, name, known, call)
 			failed := result.IsError
 			if f, ok := agent.(*faulty); ok && known && f.lastLanded {
 				failed = false
 			}
 			attempts = append(attempts, attempt{step: run.Steps, tool: name, known: known, isError: failed, result: result.Text})
+			if prev, ok := lastResult[key]; ok && !failed && prev == result.Text {
+				run.Polls++
+			}
+			if !failed {
+				lastResult[key] = result.Text
+			} else {
+				delete(lastResult, key)
+			}
 			run.Transcript = append(run.Transcript, result)
 		}
 	}

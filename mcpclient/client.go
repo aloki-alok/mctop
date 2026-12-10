@@ -32,6 +32,8 @@ type Options struct {
 	// http(s):// target. It is for older servers that only speak SSE; modern
 	// servers use streamable HTTP, the default. Ignored for stdio targets.
 	SSE bool
+
+	Notify func(method string, params any)
 }
 
 // Connect dials a target and returns an initialized client. A target is either
@@ -44,12 +46,47 @@ func Connect(ctx context.Context, target string, opts Options) (*Client, error) 
 		return nil, err
 	}
 	rec := &recorder{}
-	client := sdk.NewClient(&sdk.Implementation{Name: "mctop", Version: "dev"}, nil)
-	sess, err := client.Connect(ctx, &sdk.LoggingTransport{Transport: transport, Writer: rec}, nil)
+	client := sdk.NewClient(&sdk.Implementation{Name: "mctop", Version: "dev"}, notifyOptions(opts.Notify))
+	if opts.Notify == nil {
+		transport = &sdk.LoggingTransport{Transport: transport, Writer: rec}
+	}
+	sess, err := client.Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, fmt.Errorf("connect to %q: %w", target, err)
 	}
 	return &Client{sess: sess, rec: rec}, nil
+}
+
+func notifyOptions(notify func(string, any)) *sdk.ClientOptions {
+	if notify == nil {
+		return nil
+	}
+	return &sdk.ClientOptions{
+		ToolListChangedHandler: func(_ context.Context, r *sdk.ToolListChangedRequest) {
+			notify("notifications/tools/list_changed", r.Params)
+		},
+		PromptListChangedHandler: func(_ context.Context, r *sdk.PromptListChangedRequest) {
+			notify("notifications/prompts/list_changed", r.Params)
+		},
+		ResourceListChangedHandler: func(_ context.Context, r *sdk.ResourceListChangedRequest) {
+			notify("notifications/resources/list_changed", r.Params)
+		},
+		ResourceUpdatedHandler: func(_ context.Context, r *sdk.ResourceUpdatedNotificationRequest) {
+			notify("notifications/resources/updated", r.Params)
+		},
+		LoggingMessageHandler: func(_ context.Context, r *sdk.LoggingMessageRequest) {
+			notify("notifications/message", r.Params)
+		},
+	}
+}
+
+func (c *Client) CanSubscribe() bool {
+	r := c.sess.InitializeResult()
+	return r != nil && r.Capabilities != nil && r.Capabilities.Resources != nil && r.Capabilities.Resources.Subscribe
+}
+
+func (c *Client) Subscribe(ctx context.Context, uri string) error {
+	return c.sess.Subscribe(ctx, &sdk.SubscribeParams{URI: uri})
 }
 
 func transportFor(target string, opts Options) (sdk.Transport, error) {

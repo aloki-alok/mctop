@@ -246,9 +246,9 @@ func printEval(rep eval.Report, saved map[int]string) {
 	s := ui.For(os.Stdout)
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	chaos := slices.ContainsFunc(rep.Stats, func(st eval.Stat) bool { return st.Fault != "" })
-	header := "\ntask\tmodel\tpassed\trate\t95% range\ttokens in/out\tcost\ttime"
+	header := "\ntask\tmodel\tpassed\trate\t95% range\tpolls\ttokens in/out\tcost\ttime"
 	if chaos {
-		header = "\ntask\tmodel\tfault\tpassed\trate\t95% range\twrote twice\ttokens in/out\tcost\ttime"
+		header = "\ntask\tmodel\tfault\tpassed\trate\t95% range\twrote twice\tpolls\ttokens in/out\tcost\ttime"
 	}
 	fmt.Fprintln(w, header)
 	for _, st := range rep.Stats {
@@ -267,8 +267,8 @@ func printEval(rep eval.Report, saved map[int]string) {
 			}
 			pass = fmt.Sprintf("%s\t%s\t%s", fault, pass, twice)
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%.0f/%.0f\t%s\t%.1fs\n",
-			st.Task, st.Model, pass, st.AvgInputTokens, st.AvgOutputTokens, cost, st.AvgSeconds)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%.1f\t%.0f/%.0f\t%s\t%.1fs\n",
+			st.Task, st.Model, pass, st.AvgPolls, st.AvgInputTokens, st.AvgOutputTokens, cost, st.AvgSeconds)
 	}
 	_ = w.Flush()
 

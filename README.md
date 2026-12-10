@@ -408,6 +408,35 @@ restart it when the server adds tools.
 Without `--http`, the guard serves one agent over stdio:
 `claude mcp add billing -- mctop guard "npx -y some-mcp-server" --config guard.yaml`.
 
+## Let an agent wait instead of polling
+
+An agent that waits for a deploy or a job calls the status tool again and
+again, and each call is a turn spent. `mctop wait` passes a server's tools
+through and adds a `wait_for_event` tool. One call blocks until an event
+arrives, then returns it:
+
+- a webhook: `POST http://127.0.0.1:8790/hook/NAME` with any body (JSON is parsed);
+- a change to a resource the agent names in `resource_uri` (mctop subscribes to it);
+- any other notification the server sends, such as a tools list change.
+
+```
+claude mcp add ci -- mctop wait "npx -y some-ci-server" --webhook :8790
+```
+
+Point your CI's webhook at `/hook/deploy`, and the agent's wait for the deploy
+takes one tool call. Names match by whole words, ignoring case and a trailing
+"webhook", "hook" or "event", so `deploy_webhook` finds `deploy` but
+`deploy-staging` does not. Events that arrive before the agent asks are kept,
+up to the last 100 of each name. Each event wakes one waiting agent.
+
+A webhook body lands in the agent's context, so treat the endpoint as an input
+to the agent. Set `--webhook-secret` (or `MCTOP_WEBHOOK_SECRET`), and the
+endpoint requires `Authorization: Bearer <secret>`. mctop refuses to listen
+beyond localhost without one.
+
+`mctop eval` reports `polls`: calls that repeat an earlier call and get the
+same answer back, the turns that polling costs.
+
 ## Let an agent test its own server
 
 `mctop mcp` serves mctop's checks as MCP tools. An agent building an MCP server can then inspect, lint, call, contract-test and eval it without a person running the CLI. Every tool returns structured data.

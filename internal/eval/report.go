@@ -17,6 +17,7 @@ type Stat struct {
 	AvgSeconds      float64  `json:"avg_seconds"`
 	AvgCostUSD      *float64 `json:"avg_cost_usd,omitempty"`
 	DuplicateWrites int      `json:"runs_that_wrote_twice,omitempty"`
+	AvgPolls        float64  `json:"avg_polls"`
 }
 
 type Price struct {
@@ -50,6 +51,7 @@ func Summarize(runs []Run, prices map[string]Price) Report {
 		stats[i].AvgInputTokens += float64(r.Usage.InputTokens)
 		stats[i].AvgOutputTokens += float64(r.Usage.OutputTokens)
 		stats[i].AvgSeconds += r.Duration.Seconds()
+		stats[i].AvgPolls += float64(r.Polls)
 		if r.Pass {
 			stats[i].Passes++
 		}
@@ -65,6 +67,7 @@ func Summarize(runs []Run, prices map[string]Price) Report {
 		s.AvgInputTokens /= n
 		s.AvgOutputTokens /= n
 		s.AvgSeconds /= n
+		s.AvgPolls /= n
 		if p, ok := prices[s.Model]; ok {
 			cost := (s.AvgInputTokens*p.Input + s.AvgOutputTokens*p.Output) / tokensPerPriceUnit
 			s.AvgCostUSD = &cost
