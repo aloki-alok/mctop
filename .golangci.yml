@@ -4,3 +4,7 @@ linters:
   exclusions:
     presets:
       - std-error-handling
+    rules:
+      - path: mcpclient/client.go
+        linters: [staticcheck]
+        text: "LoggingMessageHandler is deprecated"

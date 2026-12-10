@@ -6,11 +6,13 @@ package mcpclient
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"iter"
 	"net/http"
 	"os/exec"
 	"strings"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -36,11 +38,28 @@ type Options struct {
 	Notify func(method string, params any)
 }
 
+var discoverBudget = 10 * time.Second
+
+const legacyProtocol = "2025-11-25"
+
 // Connect dials a target and returns an initialized client. A target is either
 // an http(s):// URL served over the streamable HTTP transport or a command to
 // spawn over stdio (for example "uvx mcp-server-time"). Every JSON-RPC frame is
 // recorded so the trace view can show the protocol after the fact.
 func Connect(ctx context.Context, target string, opts Options) (*Client, error) {
+	probeCtx, cancel := context.WithTimeout(ctx, discoverBudget)
+	defer cancel()
+	c, err := connectAt(probeCtx, target, opts, nil)
+	if err != nil && errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		c, err = connectAt(ctx, target, opts, &sdk.ClientSessionOptions{ProtocolVersion: legacyProtocol})
+	}
+	if err != nil {
+		return nil, fmt.Errorf("connect to %q: %w", target, err)
+	}
+	return c, nil
+}
+
+func connectAt(ctx context.Context, target string, opts Options, session *sdk.ClientSessionOptions) (*Client, error) {
 	transport, err := transportFor(target, opts)
 	if err != nil {
 		return nil, err
@@ -50,9 +69,9 @@ func Connect(ctx context.Context, target string, opts Options) (*Client, error) 
 	if opts.Notify == nil {
 		transport = &sdk.LoggingTransport{Transport: transport, Writer: rec}
 	}
-	sess, err := client.Connect(ctx, transport, nil)
+	sess, err := client.Connect(ctx, transport, session)
 	if err != nil {
-		return nil, fmt.Errorf("connect to %q: %w", target, err)
+		return nil, err
 	}
 	return &Client{sess: sess, rec: rec}, nil
 }

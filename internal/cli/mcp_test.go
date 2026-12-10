@@ -77,9 +77,13 @@ func callMCP(t *testing.T, cs *sdk.ClientSession, ctx context.Context, tool stri
 	if res.IsError {
 		t.Fatalf("%s returned an error: %s", tool, res.Content[0].(*sdk.TextContent).Text)
 	}
-	out, ok := res.StructuredContent.(map[string]any)
-	if !ok {
-		t.Fatalf("%s: structured content is %T", tool, res.StructuredContent)
+	raw, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("%s: %v", tool, err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("%s: structured content is not an object: %s", tool, raw)
 	}
 	return out
 }

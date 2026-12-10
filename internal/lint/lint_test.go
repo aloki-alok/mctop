@@ -121,8 +121,13 @@ func TestDuplicateToolName(t *testing.T) {
 }
 
 func TestServerRules(t *testing.T) {
-	if got := rulesFor(Lint(Server{ProtocolVersion: "2024-11-05", Tools: []*sdk.Tool{goodTool("a")}}), ""); !slices.Contains(got, "old-protocol") {
-		t.Fatalf("server findings %v, want old-protocol", got)
+	for _, old := range []string{"2024-11-05", "2025-11-25"} {
+		if got := rulesFor(Lint(Server{ProtocolVersion: old, Tools: []*sdk.Tool{goodTool("a")}}), ""); !slices.Contains(got, "old-protocol") {
+			t.Fatalf("MCP %s findings %v, want old-protocol", old, got)
+		}
+	}
+	if got := rulesFor(Lint(Server{ProtocolVersion: "2026-07-28", Tools: []*sdk.Tool{goodTool("a")}}), ""); len(got) != 0 {
+		t.Fatalf("MCP 2026-07-28 is current, got %v", got)
 	}
 	r := Lint(Server{ProtocolVersion: LatestProtocol})
 	if got := rulesFor(r, ""); !slices.Contains(got, "no-tools") || r.Score != 0 {
