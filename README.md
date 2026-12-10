@@ -135,6 +135,7 @@ calls:
     assert:
       not_error: true
       contains: "results"
+      max_tokens: 20000                # the default budget is 10,000
 ```
 
 ```
@@ -143,6 +144,11 @@ mctop test spec.yaml --report json
 
 A pinned schema fails the run when any part of it changes, and the report names
 the field: `properties.query.type: was "string", now "integer"`.
+
+Every call also fails when its reply cuts text in place (such as
+`...[truncated 2044 chars]`), because an agent that writes that text back loses
+data. A reply over 10,000 tokens fails too, since that is where Claude Code
+starts to warn. Set `max_tokens` on a call to change its budget.
 
 You don't have to write a spec by hand: `mctop record <target> -o spec.yaml`
 opens the interactive client and saves every tool call you make as a spec step,
@@ -182,6 +188,7 @@ It checks for:
 - undocumented parameters,
 - a missing `outputSchema` or missing annotations,
 - tools that cost over 1,000 tokens,
+- "get" and "read" tools with no argument to choose how much comes back (a view, a field list, a range or a page),
 - duplicate names, and duplicate or overlapping descriptions,
 - a tool list over 10,000 tokens,
 - an old protocol version,
