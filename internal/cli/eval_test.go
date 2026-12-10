@@ -24,8 +24,10 @@ func (answerer) Next(context.Context, []eval.Message, []eval.ToolDef) (eval.Turn
 func TestEvaluateStartsEachRunOnAFreshConnection(t *testing.T) {
 	var sessions atomic.Int32
 	ts := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server {
-		sessions.Add(1)
-		return sdk.NewServer(&sdk.Implementation{Name: "s", Version: "1"}, nil)
+		return sdk.NewServer(&sdk.Implementation{Name: "s", Version: "1"}, &sdk.ServerOptions{
+			SupportedProtocolVersions: []string{"2025-11-25"},
+			InitializedHandler:        func(context.Context, *sdk.InitializedRequest) { sessions.Add(1) },
+		})
 	}, nil))
 	t.Cleanup(ts.Close)
 	suite := &eval.Suite{Server: spec.Server{URL: ts.URL}, Runs: 3, Tasks: []eval.Task{{Name: "five", Prompt: "say 5", MaxSteps: 2, Expect: eval.Expect{AnswerContains: "5"}}}}
