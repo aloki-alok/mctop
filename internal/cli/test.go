@@ -27,7 +27,7 @@ func Test(args []string) int {
 	ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 	defer cancel()
 
-	client, err := mcpclient.Connect(ctx, s.Server.Target(), mcpclient.Options{Headers: withAuth(ctx, s.Server.Target(), s.Server.Headers), SSE: s.Server.SSE})
+	client, err := dial(ctx, s.Server.Target(), mcpclient.Options{Headers: s.Server.Headers, SSE: s.Server.SSE})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 1

@@ -31,8 +31,7 @@ func Call(args []string) int {
 	ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 	defer cancel()
 
-	opts.Headers = withAuth(ctx, target, opts.Headers)
-	client, err := mcpclient.Connect(ctx, target, opts)
+	client, err := dial(ctx, target, opts)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		hintLogin(target, err)

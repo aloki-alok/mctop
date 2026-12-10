@@ -39,8 +39,6 @@ func runTUI(args []string, recordPath string) int {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	opts.Headers = withAuth(ctx, target, opts.Headers)
-
 	fmt.Fprintf(os.Stderr, "connecting to %s ...\n", target)
 	type dialResult struct {
 		client *mcpclient.Client
@@ -48,7 +46,7 @@ func runTUI(args []string, recordPath string) int {
 	}
 	dialed := make(chan dialResult, 1)
 	go func() {
-		c, e := mcpclient.Connect(ctx, target, opts)
+		c, e := dial(ctx, target, opts)
 		dialed <- dialResult{c, e}
 	}()
 
