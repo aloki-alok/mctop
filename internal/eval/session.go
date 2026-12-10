@@ -2,13 +2,21 @@ package eval
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
+)
+
+var (
+	reminder        = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
+	unsafeNameChars = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 )
 
 const (
@@ -34,6 +42,7 @@ type sessionBlock struct {
 	Name      string          `json:"name"`
 	Text      string          `json:"text"`
 	ToolUseID string          `json:"tool_use_id"`
+	IsError   bool            `json:"is_error"`
 	Content   json.RawMessage `json:"content"`
 }
 
@@ -46,7 +55,7 @@ type sessionTurn struct {
 }
 
 func TasksFromClaudeSession(r io.Reader, server string) ([]Task, error) {
-	prefix := claudeMCPToolStart + server + "__"
+	prefix := claudeMCPToolStart + claudeName(server) + "__"
 	var tasks []Task
 	var turn *sessionTurn
 	finish := func() {
@@ -58,6 +67,9 @@ func TasksFromClaudeSession(r io.Reader, server string) ([]Task, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 1<<20), maxSessionLine)
 	for n := 1; sc.Scan(); n++ {
+		if len(bytes.TrimSpace(sc.Bytes())) == 0 {
+			continue
+		}
 		var line sessionLine
 		if err := json.Unmarshal(sc.Bytes(), &line); err != nil {
 			return nil, fmt.Errorf("session line %d: %w", n, err)
@@ -66,6 +78,9 @@ func TasksFromClaudeSession(r io.Reader, server string) ([]Task, error) {
 			continue
 		}
 		blocks, prompt := parseContent(line.Message.Content)
+		if line.Type == "user" && isHarnessText(prompt) {
+			continue
+		}
 		if line.Type == "user" && prompt != "" {
 			finish()
 			turn = &sessionTurn{prompt: prompt, calls: map[string]bool{}}
@@ -85,7 +100,7 @@ func TasksFromClaudeSession(r io.Reader, server string) ([]Task, error) {
 func parseContent(raw json.RawMessage) (blocks []sessionBlock, prompt string) {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
-		return nil, strings.TrimSpace(text)
+		return nil, withoutReminders(text)
 	}
 	if json.Unmarshal(raw, &blocks) != nil {
 		return nil, ""
@@ -99,7 +114,20 @@ func parseContent(raw json.RawMessage) (blocks []sessionBlock, prompt string) {
 			parts = append(parts, b.Text)
 		}
 	}
-	return blocks, strings.TrimSpace(strings.Join(parts, "\n"))
+	return blocks, withoutReminders(strings.Join(parts, "\n"))
+}
+
+func withoutReminders(text string) string {
+	return strings.TrimSpace(reminder.ReplaceAllString(text, ""))
+}
+
+func isHarnessText(text string) bool {
+	return strings.HasPrefix(text, "<") || strings.HasPrefix(text, "[Request interrupted") ||
+		strings.HasPrefix(text, "This session is being continued from a previous conversation")
+}
+
+func claudeName(name string) string {
+	return unsafeNameChars.ReplaceAllString(name, "_")
 }
 
 func (t *sessionTurn) read(role string, blocks []sessionBlock, prefix string) {
@@ -112,6 +140,8 @@ func (t *sessionTurn) read(role string, blocks []sessionBlock, prefix string) {
 			}
 		case role == "assistant" && b.Type == "text" && strings.TrimSpace(b.Text) != "":
 			t.answer = b.Text
+		case role == "user" && b.Type == "tool_result" && t.calls[b.ToolUseID] && b.IsError:
+			t.lastResult = ""
 		case role == "user" && b.Type == "tool_result" && t.calls[b.ToolUseID]:
 			t.lastResult = resultText(b.Content)
 		}
@@ -139,7 +169,7 @@ func resultText(raw json.RawMessage) string {
 func (t *sessionTurn) task(index int) Task {
 	task := Task{Name: fmt.Sprintf("%s-%d", slug(t.prompt), index), Prompt: t.prompt, Expect: Expect{Tools: t.tools}}
 	for _, c := range snippets(t.lastResult) {
-		if strings.Contains(t.answer, c) {
+		if repeats(t.answer, c) {
 			task.Expect.AnswerContains = c
 			break
 		}
@@ -149,7 +179,7 @@ func (t *sessionTurn) task(index int) Task {
 
 func snippets(result string) []string {
 	var out []string
-	if result != "" && len(result) <= maxAnswerSnippet && !strings.Contains(result, "\n") {
+	if len(result) >= minAnswerSnippet && len(result) <= maxAnswerSnippet && !strings.Contains(result, "\n") {
 		out = append(out, result)
 	}
 	var v any
@@ -157,6 +187,31 @@ func snippets(result string) []string {
 		out = append(out, scalars(v)...)
 	}
 	return out
+}
+
+func repeats(answer, snippet string) bool {
+	for i := 0; ; {
+		at := strings.Index(answer[i:], snippet)
+		if at < 0 {
+			return false
+		}
+		start, end := i+at, i+at+len(snippet)
+		if !wordRune(answer[:start], true) && !wordRune(answer[end:], false) {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+func wordRune(s string, last bool) bool {
+	if s == "" {
+		return false
+	}
+	r, _ := utf8.DecodeRuneInString(s)
+	if last {
+		r, _ = utf8.DecodeLastRuneInString(s)
+	}
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 func scalars(v any) []string {

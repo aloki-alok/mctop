@@ -82,3 +82,74 @@ func TestAnswerSnippetFromStructuredResult(t *testing.T) {
 		t.Fatalf("answer_contains = %q, want the JSON value the answer repeated", got)
 	}
 }
+
+func sessionOf(lines ...string) *strings.Reader {
+	return strings.NewReader(strings.Join(lines, "\n") + "\n")
+}
+
+const (
+	addCall   = `{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"mcp__demo__add","input":{}}]}}`
+	addResult = `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"42"}]}}`
+)
+
+func answer(text string) string {
+	return `{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"` + text + `"}]}}`
+}
+
+func prompt(text string) string {
+	return `{"type":"user","message":{"role":"user","content":"` + text + `"}}`
+}
+
+func TestAnswerSnippetNeedsWordBoundaries(t *testing.T) {
+	tasks, _ := TasksFromClaudeSession(sessionOf(prompt("Add them."), addCall, addResult, answer("The total is 1428 apples.")), "demo")
+	if len(tasks) != 1 || tasks[0].Expect.AnswerContains != "" {
+		t.Fatalf("42 inside 1428 is not a repeat, got %+v", tasks)
+	}
+	short := `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"y"}]}}`
+	tasks, _ = TasksFromClaudeSession(sessionOf(prompt("Confirm."), addCall, short, answer("Yes, y it is.")), "demo")
+	if tasks[0].Expect.AnswerContains != "" {
+		t.Fatalf("a one-character result is too weak to expect, got %q", tasks[0].Expect.AnswerContains)
+	}
+}
+
+func TestToolErrorsAreNotExpectedAnswers(t *testing.T) {
+	failed := `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"Error: boom"}]}}`
+	tasks, _ := TasksFromClaudeSession(sessionOf(prompt("Add them."), addCall, failed, answer("It said Error: boom")), "demo")
+	if tasks[0].Expect.AnswerContains != "" {
+		t.Fatalf("an error result should not become the expected answer, got %q", tasks[0].Expect.AnswerContains)
+	}
+}
+
+func TestHarnessMessagesAreNotPrompts(t *testing.T) {
+	for _, text := range []string{
+		`<command-name>/clear</command-name>`,
+		`<task-notification><task-id>x</task-id></task-notification>`,
+		`[Request interrupted by user]`,
+		`This session is being continued from a previous conversation that ran out of context.`,
+	} {
+		tasks, _ := TasksFromClaudeSession(sessionOf(prompt("Add 19 and 23."), prompt(text), addCall, addResult, answer("42")), "demo")
+		if len(tasks) != 1 || tasks[0].Prompt != "Add 19 and 23." {
+			t.Errorf("%q should not open a turn, got %+v", text, tasks)
+		}
+	}
+	withReminder := prompt(`Add 19 and 23.<system-reminder>be brief</system-reminder>`)
+	tasks, _ := TasksFromClaudeSession(sessionOf(withReminder, addCall, addResult, answer("42")), "demo")
+	if len(tasks) != 1 || tasks[0].Prompt != "Add 19 and 23." {
+		t.Errorf("system reminders should be cut from the prompt, got %+v", tasks)
+	}
+}
+
+func TestServerNameIsNormalizedLikeClaudeCode(t *testing.T) {
+	call := `{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"mcp__my_srv__add","input":{}}]}}`
+	tasks, err := TasksFromClaudeSession(sessionOf(prompt("Add."), call, addResult, answer("42")), "my.srv")
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("--server my.srv should match mcp__my_srv__, got %v, %v", tasks, err)
+	}
+}
+
+func TestBlankLinesAreSkipped(t *testing.T) {
+	tasks, err := TasksFromClaudeSession(sessionOf(prompt("Add."), "", addCall, "  ", addResult, answer("42")), "demo")
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("blank lines should be skipped, got %v, %v", tasks, err)
+	}
+}

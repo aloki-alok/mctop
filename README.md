@@ -274,7 +274,7 @@ mctop tasks ~/.claude/projects/<project>/<session>.jsonl --server demo --target 
 mctop eval tasks.yaml --model openai:gpt-4.1-mini
 ```
 
-`--server` is the name the server has in Claude Code. Edit the file to tighten any task before you run it.
+`--server` is the name the server has in Claude Code. Tool names are recorded as Claude Code shows them, with characters other than letters, digits, `_` and `-` turned into `_`. Edit the file to tighten any task before you run it.
 
 ## Let an agent test its own server
 
