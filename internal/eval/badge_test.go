@@ -28,8 +28,8 @@ func TestBadgeShowsThePooledPassRateAndItsColor(t *testing.T) {
 }
 
 func TestBadgeCountsOnlyCleanRuns(t *testing.T) {
-	svg := Badge([]Run{{Pass: true}, {Pass: false, Fault: FaultTimeout}})
+	svg := Badge([]Run{{Pass: true}, {Pass: false, Fault: FaultTimeout}, {Pass: false, Mode: ModeCode}})
 	if !strings.Contains(svg, ">100%<") {
-		t.Fatalf("chaos runs should not count toward the badge:\n%s", svg)
+		t.Fatalf("chaos and code-mode runs should not count toward the badge:\n%s", svg)
 	}
 }

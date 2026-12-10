@@ -58,17 +58,30 @@ const regexMatchTimeout = 2 * time.Second
 
 var limitRegexOnce sync.Once
 
-var jsGlobals = map[string]bool{
-	"console": true, "Object": true, "Array": true, "Function": true, "String": true, "Number": true, "Boolean": true,
-	"Symbol": true, "Date": true, "RegExp": true, "Error": true, "JSON": true, "Math": true, "Promise": true, "Map": true,
-	"Set": true, "WeakMap": true, "WeakSet": true, "Proxy": true, "Reflect": true, "globalThis": true, "eval": true,
-	"parseInt": true, "parseFloat": true, "isNaN": true, "isFinite": true, "undefined": true, "NaN": true, "Infinity": true,
-	"break": true, "case": true, "catch": true, "class": true, "const": true, "continue": true, "debugger": true,
-	"default": true, "delete": true, "do": true, "else": true, "export": true, "extends": true, "false": true,
-	"finally": true, "for": true, "function": true, "if": true, "import": true, "in": true, "instanceof": true,
-	"let": true, "new": true, "null": true, "return": true, "super": true, "switch": true, "this": true, "throw": true,
-	"true": true, "try": true, "typeof": true, "var": true, "void": true, "while": true, "with": true, "yield": true,
+var jsKeywords = []string{
+	"await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else",
+	"enum", "export", "extends", "false", "finally", "for", "function", "if", "implements", "import", "in",
+	"instanceof", "interface", "let", "new", "null", "package", "private", "protected", "public", "return", "static",
+	"super", "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield", "console",
+	"__proto__", "constructor", "toString", "valueOf", "hasOwnProperty",
 }
+
+var reservedNames = sync.OnceValue(func() map[string]bool {
+	reserved := map[string]bool{}
+	for _, k := range jsKeywords {
+		reserved[k] = true
+	}
+	vm := goja.New()
+	if names, err := vm.RunString("Object.getOwnPropertyNames(globalThis)"); err == nil {
+		var globals []string
+		if vm.ExportTo(names, &globals) == nil {
+			for _, g := range globals {
+				reserved[g] = true
+			}
+		}
+	}
+	return reserved
+})
 
 var nonIdentChars = regexp.MustCompile(`[^A-Za-z0-9_$]`)
 
@@ -80,7 +93,7 @@ func codeNames(defs []ToolDef) []string {
 		if name == "" || (name[0] >= '0' && name[0] <= '9') {
 			name = "_" + name
 		}
-		if jsGlobals[name] {
+		if reservedNames()[name] {
 			name += "_tool"
 		}
 		for base, n := name, 2; taken[name]; n++ {
@@ -226,6 +239,9 @@ func runCode(ctx context.Context, agent Server, defs []ToolDef, toMCP map[string
 			args := map[string]any{}
 			if arg != nil && !goja.IsUndefined(arg) && !goja.IsNull(arg) {
 				raw, err := stringify(goja.Undefined(), arg)
+				if err == nil && goja.IsUndefined(raw) {
+					err = fmt.Errorf("a %s is not a JSON object", arg.ExportType())
+				}
 				if err == nil {
 					err = json.Unmarshal([]byte(raw.String()), &args)
 				}

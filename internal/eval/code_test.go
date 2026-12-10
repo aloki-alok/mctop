@@ -91,8 +91,8 @@ func TestACatastrophicRegexIsStopped(t *testing.T) {
 }
 
 func TestCodeNamesAreValidIdentifiersThatShadowNoGlobal(t *testing.T) {
-	names := codeNames([]ToolDef{{Name: "get-user"}, {Name: "console"}, {Name: "2fa"}, {Name: "get_user"}})
-	want := []string{"get_user", "console_tool", "_2fa", "get_user_2"}
+	names := codeNames([]ToolDef{{Name: "get-user"}, {Name: "console"}, {Name: "2fa"}, {Name: "get_user"}, {Name: "enum"}, {Name: "await"}, {Name: "BigInt"}})
+	want := []string{"get_user", "console_tool", "_2fa", "get_user_2", "enum_tool", "await_tool", "BigInt_tool"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("names = %v, want %v", names, want)
 	}
@@ -103,6 +103,7 @@ func TestArgumentsFollowJSONStringify(t *testing.T) {
 	for code, want := range map[string]string{
 		"math_add({a: 2, b: 40, c: undefined})":           "42",
 		"const o = {a: 1, b: 2}; o.self = o; math_add(o)": "plain JSON",
+		"math_add(function () {})":                        "not a JSON object",
 	} {
 		m := &scripted{turns: []Turn{runCodeTurn(code), {Text: "done"}}}
 		RunTaskWith(context.Background(), c, m, addTask, 0, Options{Mode: ModeCode})
