@@ -1,0 +1,250 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/aloki-alok/mctop/internal/eval"
+	"github.com/aloki-alok/mctop/internal/lint"
+	"github.com/aloki-alok/mctop/internal/spec"
+	"github.com/aloki-alok/mctop/mcpclient"
+)
+
+type targetIn struct {
+	Target  string            `json:"target" jsonschema:"the MCP server to check: a command to spawn over stdio, such as 'uvx mcp-server-time', or an http(s) URL"`
+	Headers map[string]string `json:"headers,omitempty" jsonschema:"HTTP headers to send, such as Authorization: Bearer <token>"`
+	SSE     bool              `json:"sse,omitempty" jsonschema:"use the legacy HTTP+SSE transport instead of streamable HTTP"`
+}
+
+type entry struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+}
+
+type inspectOut struct {
+	Server    string  `json:"server"`
+	Version   string  `json:"version"`
+	Protocol  string  `json:"protocol"`
+	Tools     []entry `json:"tools"`
+	Resources []entry `json:"resources"`
+	Prompts   []entry `json:"prompts"`
+}
+
+type lintOut struct {
+	Server string `json:"server"`
+	lint.Report
+}
+
+type callIn struct {
+	targetIn
+	Tool      string         `json:"tool" jsonschema:"the name of the tool to call on the target server"`
+	Arguments map[string]any `json:"arguments,omitempty" jsonschema:"the tool's arguments, matching its input schema"`
+}
+
+type callOut struct {
+	IsError    bool   `json:"is_error"`
+	Text       string `json:"text"`
+	Structured any    `json:"structured,omitempty"`
+}
+
+type specIn struct {
+	Path string `json:"path" jsonschema:"path to a spec YAML file, as written by mctop record or by hand"`
+}
+
+type specOut struct {
+	Passed  int           `json:"passed"`
+	Failed  int           `json:"failed"`
+	Results []spec.Result `json:"results"`
+}
+
+type evalIn struct {
+	TasksPath string   `json:"tasks_path" jsonschema:"path to a tasks YAML file naming the server and the tasks an agent should complete"`
+	Models    []string `json:"models" jsonschema:"models to run as provider:name, such as openai:gpt-4.1-mini or anthropic:claude-sonnet-5-5"`
+	Runs      int      `json:"runs,omitempty" jsonschema:"runs per task and model; defaults to the file's runs, or 5"`
+}
+
+type evalFailure struct {
+	Task       string `json:"task"`
+	Model      string `json:"model"`
+	Run        int    `json:"run"`
+	Kind       string `json:"kind"`
+	Step       int    `json:"step"`
+	Detail     string `json:"detail"`
+	Transcript string `json:"transcript"`
+}
+
+type evalOut struct {
+	Stats    []eval.Stat   `json:"stats"`
+	Failures []evalFailure `json:"failures"`
+}
+
+func MCP(version string) int {
+	if err := newMCPServer(version).Run(context.Background(), &sdk.StdioTransport{}); err != nil {
+		fmt.Fprintln(os.Stderr, "mctop:", err)
+		return 1
+	}
+	return 0
+}
+
+func newMCPServer(version string) *sdk.Server {
+	srv := sdk.NewServer(&sdk.Implementation{Name: "mctop", Version: version}, nil)
+	open := true
+	notes := func(title string) *sdk.ToolAnnotations {
+		return &sdk.ToolAnnotations{Title: title, OpenWorldHint: &open}
+	}
+	sdk.AddTool(srv, &sdk.Tool{Name: "inspect", Annotations: notes("Inspect an MCP server"),
+		Description: "Connect to an MCP server and list its tools, resources and prompts, with the server name and protocol version."}, inspectTool)
+	sdk.AddTool(srv, &sdk.Tool{Name: "lint", Annotations: notes("Lint an MCP server for agents"),
+		Description: "Score an MCP server's tool list out of 100 for how well agents can use it, with the token cost per agent turn and each finding's tool and fix. Needs no model or API key."}, lintTool)
+	sdk.AddTool(srv, &sdk.Tool{Name: "call_tool", Annotations: notes("Call a tool on an MCP server"),
+		Description: "Call one tool on an MCP server with arguments and return its text and structured result, and whether it reported an error."}, callTool)
+	sdk.AddTool(srv, &sdk.Tool{Name: "run_spec", Annotations: notes("Run an MCP contract"),
+		Description: "Run a spec YAML contract against the MCP server it names: expected tools, pinned schemas and asserted calls. Returns each check with pass or fail."}, runSpecTool)
+	sdk.AddTool(srv, &sdk.Tool{Name: "eval", Annotations: notes("Measure how often agents succeed"),
+		Description: "Run real models on the tasks in a tasks YAML file against the MCP server it names, and return the pass rate per task and model with a 95% range, plus each failure's kind and transcript path. Needs the model's API key in the environment."}, evalTool)
+	return srv
+}
+
+func connectTarget(ctx context.Context, in targetIn) (*mcpclient.Client, context.Context, context.CancelFunc, error) {
+	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	client, err := dial(ctx, in.Target, mcpclient.Options{Headers: in.Headers, SSE: in.SSE})
+	if err != nil {
+		cancel()
+		return nil, nil, nil, err
+	}
+	return client, ctx, cancel, nil
+}
+
+func inspectTool(ctx context.Context, _ *sdk.CallToolRequest, in targetIn) (*sdk.CallToolResult, inspectOut, error) {
+	client, ctx, cancel, err := connectTarget(ctx, in)
+	if err != nil {
+		return nil, inspectOut{}, err
+	}
+	defer cancel()
+	defer client.Close()
+
+	out := inspectOut{Protocol: client.ProtocolVersion(), Tools: []entry{}, Resources: []entry{}, Prompts: []entry{}}
+	out.Server, out.Version = client.Server()
+	tools, err := client.Tools(ctx)
+	if err != nil {
+		return nil, inspectOut{}, err
+	}
+	for _, t := range tools {
+		out.Tools = append(out.Tools, entry{t.Name, t.Description})
+	}
+	if client.HasResources() {
+		resources, err := client.Resources(ctx)
+		if err != nil {
+			return nil, inspectOut{}, err
+		}
+		for _, r := range resources {
+			out.Resources = append(out.Resources, entry{r.URI, r.Description})
+		}
+	}
+	if client.HasPrompts() {
+		prompts, err := client.Prompts(ctx)
+		if err != nil {
+			return nil, inspectOut{}, err
+		}
+		for _, p := range prompts {
+			out.Prompts = append(out.Prompts, entry{p.Name, p.Description})
+		}
+	}
+	return nil, out, nil
+}
+
+func lintTool(ctx context.Context, _ *sdk.CallToolRequest, in targetIn) (*sdk.CallToolResult, lintOut, error) {
+	client, ctx, cancel, err := connectTarget(ctx, in)
+	if err != nil {
+		return nil, lintOut{}, err
+	}
+	defer cancel()
+	defer client.Close()
+
+	tools, err := client.Tools(ctx)
+	if err != nil {
+		return nil, lintOut{}, err
+	}
+	name, _ := client.Server()
+	return nil, lintOut{Server: name, Report: lint.Lint(lint.Server{ProtocolVersion: client.ProtocolVersion(), Tools: tools})}, nil
+}
+
+func callTool(ctx context.Context, _ *sdk.CallToolRequest, in callIn) (*sdk.CallToolResult, callOut, error) {
+	client, ctx, cancel, err := connectTarget(ctx, in.targetIn)
+	if err != nil {
+		return nil, callOut{}, err
+	}
+	defer cancel()
+	defer client.Close()
+
+	res, err := client.Call(ctx, in.Tool, in.Arguments)
+	if err != nil {
+		return nil, callOut{}, err
+	}
+	return nil, callOut{IsError: res.IsError, Text: mcpclient.RenderContent(res.Content), Structured: res.StructuredContent}, nil
+}
+
+func runSpecTool(ctx context.Context, _ *sdk.CallToolRequest, in specIn) (*sdk.CallToolResult, specOut, error) {
+	s, err := spec.Load(in.Path)
+	if err != nil {
+		return nil, specOut{}, err
+	}
+	client, ctx, cancel, err := connectTarget(ctx, targetIn{Target: s.Server.Target(), Headers: s.Server.Headers, SSE: s.Server.SSE})
+	if err != nil {
+		return nil, specOut{}, err
+	}
+	defer cancel()
+	defer client.Close()
+
+	out := specOut{Results: spec.Run(ctx, client, s)}
+	for _, r := range out.Results {
+		if r.Pass {
+			out.Passed++
+		} else {
+			out.Failed++
+		}
+	}
+	return nil, out, nil
+}
+
+func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.CallToolResult, evalOut, error) {
+	if len(in.Models) == 0 {
+		return nil, evalOut{}, fmt.Errorf("name at least one model, such as openai:gpt-4.1-mini")
+	}
+	suite, err := eval.Load(in.TasksPath)
+	if err != nil {
+		return nil, evalOut{}, err
+	}
+	if in.Runs > 0 {
+		suite.Runs = in.Runs
+	}
+	models, err := parseModels(in.Models)
+	if err != nil {
+		return nil, evalOut{}, err
+	}
+	runs, err := evaluate(ctx, suite, models, io.Discard)
+	if err != nil {
+		return nil, evalOut{}, err
+	}
+
+	out := evalOut{Stats: eval.Summarize(runs, suite.Prices).Stats, Failures: []evalFailure{}}
+	for _, r := range runs {
+		if r.Pass {
+			continue
+		}
+		f := evalFailure{Task: r.Task, Model: r.Model, Run: r.Index + 1}
+		if r.Failure != nil {
+			f.Kind, f.Step, f.Detail = string(r.Failure.Kind), r.Failure.Step, r.Failure.Detail
+		}
+		if path, err := eval.SaveTranscript(defaultTranscriptDir, r); err == nil {
+			f.Transcript, _ = filepath.Abs(path)
+		}
+		out.Failures = append(out.Failures, f)
+	}
+	return nil, out, nil
+}

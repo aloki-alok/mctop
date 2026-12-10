@@ -46,6 +46,7 @@ Then `mctop upgrade` keeps it current, however you installed it.
 mctop <target>                 open the interactive client against a server
 mctop ls <target>              list tools, resources, and prompts
 mctop lint <target>            score the tool list for agents, no API key needed
+mctop mcp                      serve mctop's checks as MCP tools, for agents
 mctop call <target> <tool>     call one tool and print the result
 mctop login <url>              log in to an OAuth-protected server
 mctop test <spec.yaml>         run a contract, exit 0 on pass, 1 on fail
@@ -262,6 +263,24 @@ add   openai:qwen2.5-0.5b  0/5       0%  0-43%      628/57         $0.000085  4.
 1 regression(s) against baseline.json:
   REGRESSED  add (openai:qwen2.5-0.5b): pass rate fell from 100% to 0%
 ```
+
+## Let an agent test its own server
+
+`mctop mcp` serves mctop's checks as MCP tools. An agent building an MCP server can then inspect, lint, call, contract-test and eval it without a person running the CLI. Every tool returns structured data.
+
+```
+claude mcp add mctop -- mctop mcp
+```
+
+| Tool | What it returns |
+|---|---|
+| `inspect` | the server's tools, resources and prompts, and its protocol version |
+| `lint` | the lint score, token cost and findings |
+| `call_tool` | one tool call's text, structured result and error flag |
+| `run_spec` | each check in a spec file, passed or failed |
+| `eval` | the pass rate per task and model, and each failure with its transcript path |
+
+`eval` runs real models, so it needs the model's API key in the environment of `mctop mcp`. A target can be a command to spawn, so the agent's MCP client asks you to approve each call.
 
 ## Use mctop from Go
 
