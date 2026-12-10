@@ -2,6 +2,14 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.18.0 (2026-12-10)
+
+- `mctop lint <target>` scores a server's tool list out of 100 for agents in seconds, with no API key. Each finding names its tool and a fix. `--min-score` gates CI.
+- `mctop mcp` serves mctop's checks as MCP tools (`inspect`, `lint`, `call_tool`, `run_spec`, `eval`), so an agent can test the server it is building. Add it with `claude mcp add mctop -- mctop mcp`.
+- `mctop tasks <session.jsonl>` turns a Claude Code session into eval tasks, so you start from prompts you already ran.
+- `ls`, the TUI, `test` and `eval` now see every tool, resource and prompt on servers that paginate their lists.
+- Long styled lines and CJK text wrap correctly in the result view.
+
 ## v0.17.1 (2026-12-09)
 
 - `mctop eval tasks.yaml --model provider:name` runs real agents against your server and reports each task's pass rate with a 95% range. It works with any OpenAI-compatible API and with Anthropic.
