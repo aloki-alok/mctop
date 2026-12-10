@@ -165,7 +165,6 @@ tasks:
       answer_contains: "seven"
 `, url))
 	t.Chdir(t.TempDir())
-
 	out := callMCP(t, cs, ctx, "eval", map[string]any{"tasks_path": path, "models": []string{"openai:fake"}, "runs": 1})
 	stats, _ := out["stats"].([]any)
 	if len(stats) != 2 {
@@ -176,8 +175,27 @@ tasks:
 		t.Fatalf("eval failures = %v, want the wrong-answer task only", out["failures"])
 	}
 	f := failures[0].(map[string]any)
-	if f["task"] != "wrong" || f["kind"] != "wrong answer" || f["transcript"] == "" {
+	if f["task"] != "wrong" || f["kind"] != "wrong answer" {
 		t.Fatalf("failure = %v", f)
+	}
+	transcript := fmt.Sprint(f["transcript"])
+	if !strings.HasPrefix(transcript, filepath.Dir(path)) {
+		t.Fatalf("transcript %q should sit next to the tasks file in %s", transcript, filepath.Dir(path))
+	}
+	if _, err := os.Stat(transcript); err != nil {
+		t.Fatalf("transcript not written: %v", err)
+	}
+}
+
+func TestMCPEvalCapsRuns(t *testing.T) {
+	cs, ctx := connectMCP(t)
+	path := writeFile(t, "tasks.yaml", "server:\n  url: http://127.0.0.1:1/mcp\ntasks:\n  - name: x\n    prompt: y\n")
+	res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "eval", Arguments: map[string]any{"tasks_path": path, "models": []string{"openai:fake"}, "runs": 500}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.IsError || !strings.Contains(res.Content[0].(*sdk.TextContent).Text, "runs") {
+		t.Fatalf("500 runs should be refused before any model call, got %v", res.Content)
 	}
 }
 

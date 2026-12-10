@@ -15,6 +15,8 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
+const maxEvalRuns = 20
+
 type targetIn struct {
 	Target  string            `json:"target" jsonschema:"the MCP server to check: a command to spawn over stdio, such as 'uvx mcp-server-time', or an http(s) URL"`
 	Headers map[string]string `json:"headers,omitempty" jsonschema:"HTTP headers to send, such as Authorization: Bearer <token>"`
@@ -53,7 +55,7 @@ type callOut struct {
 }
 
 type specIn struct {
-	Path string `json:"path" jsonschema:"path to a spec YAML file, as written by mctop record or by hand"`
+	Path string `json:"path" jsonschema:"absolute path to a spec YAML file, as written by mctop record or by hand"`
 }
 
 type specOut struct {
@@ -63,9 +65,9 @@ type specOut struct {
 }
 
 type evalIn struct {
-	TasksPath string   `json:"tasks_path" jsonschema:"path to a tasks YAML file. Format: server: {url: http://...} or {command: ...}; runs: N; tasks: a list of {name, prompt, expect: {tools: [tool names], answer_contains: text}, max_steps}"`
+	TasksPath string   `json:"tasks_path" jsonschema:"absolute path to a tasks YAML file; failure transcripts are saved next to it under .mctop/eval. Format: server: {url: http://...} or {command: ...}; runs: N; tasks: a list of {name, prompt, expect: {tools: [tool names], answer_contains: text}, max_steps}"`
 	Models    []string `json:"models" jsonschema:"models to run as provider:name, such as openai:gpt-4.1-mini or anthropic:claude-sonnet-5-5"`
-	Runs      int      `json:"runs,omitempty" jsonschema:"runs per task and model; defaults to the file's runs, or 5"`
+	Runs      int      `json:"runs,omitempty" jsonschema:"runs per task and model, at most 20; defaults to the file's runs, or 5"`
 }
 
 type evalFailure struct {
@@ -216,12 +218,18 @@ func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.Call
 	if len(in.Models) == 0 {
 		return nil, evalOut{}, fmt.Errorf("name at least one model, such as openai:gpt-4.1-mini")
 	}
+	if in.Runs > maxEvalRuns {
+		return nil, evalOut{}, fmt.Errorf("runs is %d, at most %d per call keeps model spend bounded", in.Runs, maxEvalRuns)
+	}
 	suite, err := eval.Load(in.TasksPath)
 	if err != nil {
 		return nil, evalOut{}, err
 	}
 	if in.Runs > 0 {
 		suite.Runs = in.Runs
+	}
+	if suite.Runs > maxEvalRuns {
+		return nil, evalOut{}, fmt.Errorf("the tasks file asks for %d runs, at most %d per call keeps model spend bounded", suite.Runs, maxEvalRuns)
 	}
 	models, err := parseModels(in.Models)
 	if err != nil {
@@ -241,7 +249,7 @@ func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.Call
 		if r.Failure != nil {
 			f.Kind, f.Step, f.Detail = string(r.Failure.Kind), r.Failure.Step, r.Failure.Detail
 		}
-		if path, err := eval.SaveTranscript(defaultTranscriptDir, r); err == nil {
+		if path, err := eval.SaveTranscript(filepath.Join(filepath.Dir(in.TasksPath), defaultTranscriptDir), r); err == nil {
 			f.Transcript, _ = filepath.Abs(path)
 		}
 		out.Failures = append(out.Failures, f)

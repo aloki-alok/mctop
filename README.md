@@ -280,7 +280,9 @@ claude mcp add mctop -- mctop mcp
 | `run_spec` | each check in a spec file, passed or failed |
 | `eval` | the pass rate per task and model, and each failure with its transcript path |
 
-`eval` runs real models, so it needs the model's API key in the environment of `mctop mcp`. A target can be a command to spawn, so the agent's MCP client asks you to approve each call.
+`eval` runs real models, so it needs the model's API key in the environment of `mctop mcp`. It allows at most 20 runs per call.
+
+These tools run whatever the agent names. A target can be any command. Spec and tasks files expand `$VARS` from the environment of `mctop mcp`, so a header can carry a secret to the URL the file names. Approve each call in your MCP client, and run `mctop mcp` with only the keys that eval needs.
 
 ## Use mctop from Go
 
