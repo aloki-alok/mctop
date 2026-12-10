@@ -80,6 +80,11 @@ func notifyOptions(notify func(string, any)) *sdk.ClientOptions {
 	}
 }
 
+func (c *Client) CanSubscribe() bool {
+	r := c.sess.InitializeResult()
+	return r != nil && r.Capabilities != nil && r.Capabilities.Resources != nil && r.Capabilities.Resources.Subscribe
+}
+
 func (c *Client) Subscribe(ctx context.Context, uri string) error {
 	return c.sess.Subscribe(ctx, &sdk.SubscribeParams{URI: uri})
 }

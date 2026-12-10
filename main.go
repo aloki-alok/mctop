@@ -66,6 +66,8 @@ func run(args []string) int {
 		return cli.Guard(args[1:])
 	case "gen":
 		return cli.Gen(version, args[1:])
+	case "wait":
+		return cli.Wait(args[1:])
 	default:
 		return cli.TUI(args)
 	}
@@ -107,6 +109,7 @@ Usage:
   mctop tasks <session.jsonl> turn a Claude Code session into eval tasks (--server NAME --target T)
   mctop guard <target>        proxy a server with a spend budget, dry runs and once-only writes (--config F)
   mctop gen <openapi.yaml>    serve an OpenAPI spec as an MCP server (--shape endpoint|task)
+  mctop wait <target>         add a wait_for_event tool that wakes on a webhook or server change
   mctop mcp                   serve mctop's checks as MCP tools over stdio, for agents
   mctop login <url>           log in to an OAuth-protected server
   mctop logout <url>          forget a server's cached token
