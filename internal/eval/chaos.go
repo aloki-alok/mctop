@@ -114,9 +114,9 @@ func RunTaskWithFault(ctx context.Context, srv Server, model Model, task Task, i
 			f.readOnly[t.Name] = t.Annotations != nil && t.Annotations.ReadOnlyHint
 		}
 	}
-	start := time.Now()
-	run := runTask(ctx, srv, f, model, task, Run{Task: task.Name, Model: model.Name(), Index: index, Fault: fault})
-	run.Duration = time.Since(start)
-	run.DuplicateWrites = f.repeats
-	return run
+	return traced(ctx, func(ctx context.Context) Run {
+		run := runTask(ctx, srv, f, model, task, Run{Task: task.Name, Model: model.Name(), Index: index, Fault: fault})
+		run.DuplicateWrites = f.repeats
+		return run
+	})
 }

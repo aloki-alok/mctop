@@ -2,12 +2,14 @@ package eval
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/aloki-alok/mctop/internal/spec"
+	"github.com/aloki-alok/mctop/internal/trace"
 	"github.com/aloki-alok/mctop/mcpclient"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -85,9 +87,33 @@ func toolDefs(tools []*sdk.Tool) ([]ToolDef, map[string]string) {
 }
 
 func RunTask(ctx context.Context, srv Server, model Model, task Task, index int) Run {
+	return traced(ctx, func(ctx context.Context) Run {
+		return runTask(ctx, srv, srv, model, task, Run{Task: task.Name, Model: model.Name(), Index: index})
+	})
+}
+
+func traced(ctx context.Context, do func(context.Context) Run) Run {
+	ctx, span := trace.Start(ctx, "eval")
 	start := time.Now()
-	run := runTask(ctx, srv, srv, model, task, Run{Task: task.Name, Model: model.Name(), Index: index})
+	run := do(ctx)
 	run.Duration = time.Since(start)
+	span.Rename("eval " + run.Task)
+	span.Set("mctop.eval.task", run.Task)
+	span.Set("mctop.eval.model", run.Model)
+	span.Set("mctop.eval.run", run.Index+1)
+	span.Set("mctop.eval.pass", run.Pass)
+	span.Set("mctop.eval.steps", run.Steps)
+	span.Set("gen_ai.usage.input_tokens", run.Usage.InputTokens)
+	span.Set("gen_ai.usage.output_tokens", run.Usage.OutputTokens)
+	if run.Fault != "" {
+		span.Set("mctop.eval.fault", string(run.Fault))
+	}
+	var err error
+	if run.Failure != nil {
+		span.Set("mctop.eval.failure", string(run.Failure.Kind))
+		err = errors.New(string(run.Failure.Kind))
+	}
+	span.End(err)
 	return run
 }
 
@@ -152,18 +178,29 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 	return run
 }
 
+var errToolCall = errors.New(string(ToolError))
+
 func callTool(ctx context.Context, srv Server, name string, known bool, call ToolCall) Message {
 	msg := Message{Role: RoleTool, CallID: call.ID}
 	if !known {
 		msg.Text, msg.IsError = fmt.Sprintf("unknown tool %q", call.Name), true
 		return msg
 	}
+	ctx, span := trace.Start(ctx, "tools/call "+name)
+	span.Set("mcp.method.name", "tools/call")
+	span.Set("gen_ai.tool.name", name)
 	res, err := srv.Call(ctx, name, call.Args)
 	if err != nil {
 		msg.Text, msg.IsError = err.Error(), true
+		span.End(errToolCall)
 		return msg
 	}
 	msg.Text, msg.IsError = mcpclient.RenderContent(res.Content), res.IsError
+	if res.IsError {
+		span.End(errToolCall)
+		return msg
+	}
+	span.End(nil)
 	return msg
 }
 

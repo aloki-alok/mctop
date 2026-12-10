@@ -187,6 +187,8 @@ func parseModels(refs []string) ([]eval.Model, error) {
 }
 
 func evaluate(ctx context.Context, suite *eval.Suite, models []eval.Model, faults []eval.Fault, progress io.Writer) ([]eval.Run, error) {
+	ctx, flush := withTraces(ctx)
+	defer flush()
 	conditions := append([]eval.Fault{""}, faults...)
 	var runs []eval.Run
 	for _, task := range suite.Tasks {

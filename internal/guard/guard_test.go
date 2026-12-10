@@ -215,12 +215,12 @@ func TestAFailedWriteCanBeRetried(t *testing.T) {
 func TestExpiredWritesAreForgotten(t *testing.T) {
 	g := &guard{up: &fakeUpstream{tools: upstreamTools()}, cfg: Config{DedupeWindow: 20 * time.Millisecond}, flights: map[string]*flight{}}
 	for i := range 5 {
-		if _, err := g.once(context.Background(), "s1", "send_sms", map[string]any{"to": fmt.Sprint(i)}); err != nil {
+		if _, _, err := g.once(context.Background(), "s1", "send_sms", map[string]any{"to": fmt.Sprint(i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	time.Sleep(30 * time.Millisecond)
-	if _, err := g.once(context.Background(), "s1", "send_sms", map[string]any{"to": "fresh"}); err != nil {
+	if _, _, err := g.once(context.Background(), "s1", "send_sms", map[string]any{"to": "fresh"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(g.flights); n != 1 {
@@ -273,10 +273,10 @@ func TestTheWindowStartsWhenTheWriteFinishes(t *testing.T) {
 	up := &fakeUpstream{tools: upstreamTools(), delay: 100 * time.Millisecond}
 	g := &guard{up: up, cfg: Config{DedupeWindow: 50 * time.Millisecond}, flights: map[string]*flight{}}
 	args := map[string]any{"to": "1"}
-	if _, err := g.once(context.Background(), "s1", "send_sms", args); err != nil {
+	if _, _, err := g.once(context.Background(), "s1", "send_sms", args); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.once(context.Background(), "s1", "send_sms", args); err != nil {
+	if _, _, err := g.once(context.Background(), "s1", "send_sms", args); err != nil {
 		t.Fatal(err)
 	}
 	if got := up.calls.Load(); got != 1 {

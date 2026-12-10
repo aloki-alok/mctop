@@ -475,6 +475,24 @@ beyond localhost without one.
 `mctop eval` reports `polls`: calls that repeat an earlier call and get the
 same answer back, the turns that polling costs.
 
+## Send runs to your tracing backend
+
+Set the standard OpenTelemetry endpoint, and every `eval`, `fix` and `guard`
+run sends traces to it: Jaeger, Grafana Tempo, Honeycomb, Datadog or any
+OTLP/HTTP collector.
+
+```sh
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+export OTEL_EXPORTER_OTLP_HEADERS="x-honeycomb-team=KEY"   # if your backend needs it
+mctop eval tasks.yaml --model openai:gpt-4.1-mini --chaos timeout
+```
+
+Each eval run is one trace. Its root span `eval <task>` carries the model, the
+run number, pass or fail, the failure kind, the chaos fault, steps and tokens.
+Each tool call is a child span `tools/call <tool>`. Each call through
+`mctop guard` is its own trace, with `mctop.guard.outcome` set to `called`,
+`repeat`, `dry run` or `over budget`.
+
 ## Let an agent test its own server
 
 `mctop mcp` serves mctop's checks as MCP tools. An agent building an MCP server can then inspect, lint, call, contract-test and eval it without a person running the CLI. Every tool returns structured data.

@@ -93,6 +93,8 @@ func (p patchFile) Next(context.Context, []eval.Message, []eval.ToolDef) (eval.T
 }
 
 func fixSuite(ctx context.Context, path, model string, writer eval.Model, runs, maxRuns int) (fix.Result, error) {
+	ctx, flush := withTraces(ctx)
+	defer flush()
 	suite, err := eval.Load(path)
 	if err != nil {
 		return fix.Result{}, err
