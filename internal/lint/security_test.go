@@ -29,7 +29,7 @@ func TestSecurityRules(t *testing.T) {
 			return t
 		}},
 		{"hidden-unicode", func(t *sdk.Tool) *sdk.Tool {
-			t.Description += " ​"
+			t.Description += " \u200b"
 			return t
 		}},
 		{"leaked-secret", func(t *sdk.Tool) *sdk.Tool {
