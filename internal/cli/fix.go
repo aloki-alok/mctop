@@ -72,6 +72,11 @@ func parseFixArgs(args []string) (fixArgs, error) {
 	if a.patchFile != "" && a.proposer != "" {
 		return a, fmt.Errorf("give --patch or --proposer, not both")
 	}
+	if a.patchFile != "" {
+		if _, err := os.Stat(a.patchFile); err != nil {
+			return a, err
+		}
+	}
 	if a.proposer == "" {
 		a.proposer = a.model
 	}
@@ -95,8 +100,8 @@ func fixSuite(ctx context.Context, path, model string, writer eval.Model, runs, 
 	if runs > 0 {
 		suite.Runs = runs
 	}
-	if maxRuns > 0 && suite.Runs > maxRuns {
-		return fix.Result{}, fmt.Errorf("%d runs per task, at most %d per call keeps model spend bounded", suite.Runs, maxRuns)
+	if total := 2 * suite.Runs * len(suite.Tasks); maxRuns > 0 && total > maxRuns {
+		return fix.Result{}, fmt.Errorf("%d runs x %d tasks, before and after, is %d agent runs; at most %d per call keeps model spend bounded", suite.Runs, len(suite.Tasks), total, maxRuns)
 	}
 	for _, t := range suite.Tasks {
 		if t.Expect.Check != nil {
@@ -134,14 +139,17 @@ func Fix(args []string) int {
 	}
 	res, err := fixSuite(context.Background(), a.path, a.model, writer, a.runs, 0)
 	if err != nil {
+		if res.Before.Runs > 0 {
+			fmt.Fprintf(os.Stderr, "before  %s\n", scoreLine(res.Before))
+		}
 		fmt.Fprintln(os.Stderr, "mctop:", err)
-		return 1
+		return 2
 	}
 	patch, _ := json.MarshalIndent(res.Patch, "", "  ")
 	if a.out != "" && res.Accepted {
 		if err := os.WriteFile(a.out, append(patch, '\n'), 0o644); err != nil {
 			fmt.Fprintln(os.Stderr, "mctop:", err)
-			return 1
+			return 2
 		}
 	}
 	if a.asJSON {
@@ -150,24 +158,46 @@ func Fix(args []string) int {
 	} else {
 		printFix(res, string(patch), a.out)
 	}
-	if !res.Accepted {
+	if !res.Accepted && !res.NothingToFix {
+		if _, err := os.Stat(a.out); a.out != "" && err == nil {
+			fmt.Fprintf(os.Stderr, "mctop: %s was not written and is from an earlier run\n", a.out)
+		}
 		return 1
 	}
 	return 0
 }
 
+func scoreLine(s fix.Score) string {
+	return fmt.Sprintf("%d/%d  %3.0f%%  95%% range %.0f-%.0f%%", s.Passes, s.Runs, s.Rate*100, s.Low*100, s.High*100)
+}
+
 func printFix(res fix.Result, patch, out string) {
 	s := ui.For(os.Stdout)
-	fmt.Printf("patch:\n%s\n\n", patch)
-	fmt.Printf("before  %d/%d  %3.0f%%  95%% range %.0f-%.0f%%\n", res.Before.Passes, res.Before.Runs, res.Before.Rate*100, res.Before.Low*100, res.Before.High*100)
-	fmt.Printf("after   %d/%d  %3.0f%%  95%% range %.0f-%.0f%%\n\n", res.After.Passes, res.After.Runs, res.After.Rate*100, res.After.Low*100, res.After.High*100)
-	if !res.Accepted {
-		fmt.Println(s.Red("rejected: the after range does not clear the before range, so the change may be noise. Try more --runs, or a stronger --proposer."))
+	if res.NothingToFix {
+		fmt.Printf("before  %s\n\n%s\n", scoreLine(res.Before), s.Green("nothing to fix: every run passed."))
 		return
 	}
-	msg := "accepted: the after range is wholly above the before range."
-	if out != "" {
-		msg += " Saved to " + out + "."
+	fmt.Printf("patch:\n%s\n\n", patch)
+	fmt.Printf("before  %s\nafter   %s\n\n", scoreLine(res.Before), scoreLine(res.After))
+	regressed := 0
+	for _, t := range res.Tasks {
+		mark := ""
+		if t.Regressed {
+			mark, regressed = s.Red("  regressed"), regressed+1
+		}
+		fmt.Printf("  %-20s %d/%d -> %d/%d%s\n", t.Name, t.Before.Passes, t.Before.Runs, t.After.Passes, t.After.Runs, mark)
 	}
-	fmt.Println(s.Green(msg))
+	fmt.Println()
+	switch {
+	case res.Accepted:
+		msg := "accepted: the after range is wholly above the before range, and no task regressed."
+		if out != "" {
+			msg += " Saved to " + out + "."
+		}
+		fmt.Println(s.Green(msg))
+	case regressed > 0:
+		fmt.Println(s.Red(fmt.Sprintf("rejected: %d task(s) got worse beyond the spread.", regressed)))
+	default:
+		fmt.Println(s.Red("rejected: the after range does not clear the before range, so the change may be noise. Try more --runs, or a stronger --proposer."))
+	}
 }

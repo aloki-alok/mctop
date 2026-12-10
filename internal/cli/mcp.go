@@ -77,7 +77,7 @@ type fixIn struct {
 	TasksPath string `json:"tasks_path" jsonschema:"absolute path to a tasks YAML file, in the same format as eval; tasks with expect.check are refused"`
 	Model     string `json:"model" jsonschema:"the agent model to improve the tools for, as provider:name"`
 	Proposer  string `json:"proposer,omitempty" jsonschema:"the model that writes the patch; defaults to model"`
-	Runs      int    `json:"runs,omitempty" jsonschema:"runs per task before and after, at most 20; defaults to the file's runs, or 5"`
+	Runs      int    `json:"runs,omitempty" jsonschema:"runs per task; runs x tasks x 2 (before and after) must be at most 20; defaults to the file's runs, or 5"`
 }
 
 type evalFailure struct {

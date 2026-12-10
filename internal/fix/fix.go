@@ -31,12 +31,21 @@ type Score struct {
 	High   float64 `json:"pass_rate_high"`
 }
 
+type TaskScore struct {
+	Name      string `json:"name"`
+	Before    Score  `json:"before"`
+	After     Score  `json:"after"`
+	Regressed bool   `json:"regressed"`
+}
+
 type Result struct {
-	Before   Score    `json:"before"`
-	After    Score    `json:"after"`
-	Patch    Patch    `json:"patch"`
-	Accepted bool     `json:"accepted"`
-	Failures []string `json:"failures"`
+	Before       Score       `json:"before"`
+	After        Score       `json:"after"`
+	Tasks        []TaskScore `json:"tasks"`
+	Patch        Patch       `json:"patch"`
+	Accepted     bool        `json:"accepted"`
+	NothingToFix bool        `json:"nothing_to_fix,omitempty"`
+	Failures     []string    `json:"failures"`
 }
 
 func Run(ctx context.Context, srv eval.Server, tasks []eval.Task, agent, proposer eval.Model, runs int) (Result, error) {
@@ -44,21 +53,33 @@ func Run(ctx context.Context, srv eval.Server, tasks []eval.Task, agent, propose
 	if err != nil {
 		return Result{}, fmt.Errorf("list tools: %w", err)
 	}
-	var res Result
-	res.Before, res.Failures = score(ctx, srv, tasks, agent, runs)
-	patch, patched, err := propose(ctx, proposer, srv, tools, prompt(tools, tasks, res.Failures))
+	res := Result{Patch: Patch{Tools: map[string]ToolPatch{}}}
+	before, failures := scoreTasks(ctx, srv, tasks, agent, runs)
+	res.Before, res.Failures = pool(before), failures
+	if res.Before.Runs > 0 && res.Before.Passes == res.Before.Runs {
+		res.NothingToFix = true
+		return res, nil
+	}
+	patch, patched, err := propose(ctx, proposer, srv, tools, prompt(tools, tasks, res.Failures), tasks)
 	if err != nil {
 		return res, err
 	}
 	res.Patch = patch
-	res.After, _ = score(ctx, patched, renameExpected(tasks, res.Patch), agent, runs)
+	after, _ := scoreTasks(ctx, patched, renameExpected(tasks, res.Patch), agent, runs)
+	res.After = pool(after)
 	res.Accepted = res.After.Low > res.Before.High
+	for i, task := range tasks {
+		ts := TaskScore{Name: task.Name, Before: before[i], After: after[i]}
+		ts.Regressed = ts.After.High < ts.Before.Low
+		res.Accepted = res.Accepted && !ts.Regressed
+		res.Tasks = append(res.Tasks, ts)
+	}
 	return res, nil
 }
 
 const proposeAttempts = 2
 
-func propose(ctx context.Context, proposer eval.Model, srv eval.Server, tools []*sdk.Tool, ask string) (Patch, eval.Server, error) {
+func propose(ctx context.Context, proposer eval.Model, srv eval.Server, tools []*sdk.Tool, ask string, tasks []eval.Task) (Patch, eval.Server, error) {
 	msgs := []eval.Message{{Role: eval.RoleUser, Text: ask}}
 	var lastErr error
 	for range proposeAttempts {
@@ -67,6 +88,9 @@ func propose(ctx context.Context, proposer eval.Model, srv eval.Server, tools []
 			return Patch{}, nil, fmt.Errorf("propose a patch: %w", err)
 		}
 		patch, err := parsePatch(turn.Text)
+		if err == nil {
+			err = leaks(patch, tasks)
+		}
 		if err == nil {
 			var patched eval.Server
 			if patched, err = apply(srv, tools, patch); err == nil {
@@ -81,35 +105,56 @@ func propose(ctx context.Context, proposer eval.Model, srv eval.Server, tools []
 	return Patch{}, nil, lastErr
 }
 
-func score(ctx context.Context, srv eval.Server, tasks []eval.Task, agent eval.Model, runs int) (Score, []string) {
-	var all []eval.Run
+func scoreTasks(ctx context.Context, srv eval.Server, tasks []eval.Task, agent eval.Model, runs int) ([]Score, []string) {
+	scores := make([]Score, len(tasks))
 	failures := []string{}
-	for _, task := range tasks {
+	for t, task := range tasks {
 		for i := range runs {
 			r := eval.RunTask(ctx, srv, agent, task, i)
-			all = append(all, r)
-			if r.Failure != nil {
+			scores[t].Runs++
+			if r.Pass {
+				scores[t].Passes++
+			} else if r.Failure != nil {
 				failures = append(failures, fmt.Sprintf("task %s (%q): %s: %s", task.Name, task.Prompt, r.Failure.Kind, r.Failure.Detail))
 			}
 		}
+		scores[t] = withRange(scores[t])
 	}
-	passes := 0
-	for _, r := range all {
-		if r.Pass {
-			passes++
+	return scores, failures
+}
+
+func pool(scores []Score) Score {
+	var s Score
+	for _, t := range scores {
+		s.Runs += t.Runs
+		s.Passes += t.Passes
+	}
+	return withRange(s)
+}
+
+func withRange(s Score) Score {
+	s.Low, s.High = eval.Wilson(s.Passes, s.Runs)
+	if s.Runs > 0 {
+		s.Rate = float64(s.Passes) / float64(s.Runs)
+	}
+	return s
+}
+
+func leaks(patch Patch, tasks []eval.Task) error {
+	for name, tp := range patch.Tools {
+		text := strings.ToLower(tp.Name + " " + tp.Description + " " + strings.Join(slices.Collect(maps.Values(tp.Params)), " "))
+		for _, task := range tasks {
+			if want := strings.ToLower(task.Expect.AnswerContains); want != "" && strings.Contains(text, want) {
+				return fmt.Errorf("the patch for %s contains %q, the answer task %s expects; describe what the tool does, not a task's answer", name, task.Expect.AnswerContains, task.Name)
+			}
 		}
 	}
-	low, high := eval.Wilson(passes, len(all))
-	s := Score{Runs: len(all), Passes: passes, Low: low, High: high}
-	if s.Runs > 0 {
-		s.Rate = float64(passes) / float64(s.Runs)
-	}
-	return s, failures
+	return nil
 }
 
 func prompt(tools []*sdk.Tool, tasks []eval.Task, failures []string) string {
 	var b strings.Builder
-	b.WriteString("An AI agent uses the tools of an MCP server below to do tasks, and it fails some of them. Rewrite the tool names, descriptions or parameter descriptions so an agent picks and calls the right tool. Do not change what the tools do.\n\nTools:\n")
+	b.WriteString("An AI agent uses the tools of an MCP server below to do tasks, and it fails some of them. Rewrite the tool names, descriptions or parameter descriptions so an agent picks and calls the right tool. Do not change what the tools do, and do not put any task's numbers or answers in a description.\n\nTools:\n")
 	for _, t := range tools {
 		schema, _ := json.Marshal(t.InputSchema)
 		fmt.Fprintf(&b, "- %s: %s\n  input schema: %s\n", t.Name, t.Description, schema)
@@ -167,7 +212,10 @@ func (p patchedServer) Tools(context.Context) ([]*sdk.Tool, error) { return p.to
 
 func (p patchedServer) Call(ctx context.Context, name string, args map[string]any) (*sdk.CallToolResult, error) {
 	if real, ok := p.real[name]; ok {
-		name = real
+		return p.Server.Call(ctx, real, args)
+	}
+	if !slices.ContainsFunc(p.tools, func(t *sdk.Tool) bool { return t.Name == name }) {
+		return nil, fmt.Errorf("unknown tool %q", name)
 	}
 	return p.Server.Call(ctx, name, args)
 }

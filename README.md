@@ -358,8 +358,11 @@ after   8/8  100%  95% range 68-100%
 accepted: the after range is wholly above the before range.
 ```
 
-A vague patch ("Look up a value.") stayed at 0/8 and was rejected. A rejected
-patch exits 1 and writes no `--out` file. `fix` never changes the server: apply
+A vague patch ("Look up a value.") stayed at 0/8 and was rejected. A patch is
+also rejected when any one task gets worse beyond its spread, even if the total
+rises, and when a description gives away a task's expected answer. A rejected
+patch exits 1 and writes no `--out` file. Errors exit 2. When every run passes
+before, `fix` stops early with "nothing to fix". `fix` never changes the server: apply
 an accepted patch to your server's code. Tasks with `expect.check` are refused,
 because `fix` reuses one connection and cannot start each run clean.
 
