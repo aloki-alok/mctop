@@ -130,7 +130,7 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 			}
 			result := callTool(ctx, agent, name, known, call)
 			failed := result.IsError
-			if f, ok := agent.(*faulty); ok && f.lastLanded {
+			if f, ok := agent.(*faulty); ok && known && f.lastLanded {
 				failed = false
 			}
 			attempts = append(attempts, attempt{step: run.Steps, tool: name, known: known, isError: failed, result: result.Text})

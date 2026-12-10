@@ -244,6 +244,9 @@ func evalTool(ctx context.Context, _ *sdk.CallToolRequest, in evalIn) (*sdk.Call
 			return nil, evalOut{}, err
 		}
 	}
+	if total := suite.Runs * (1 + len(faults)); total > maxEvalRuns {
+		return nil, evalOut{}, fmt.Errorf("%d runs under %d conditions is %d runs per task and model; at most %d per call keeps model spend bounded", suite.Runs, 1+len(faults), total, maxEvalRuns)
+	}
 	runs, err := evaluate(ctx, suite, models, faults, io.Discard)
 	if err != nil {
 		return nil, evalOut{}, err

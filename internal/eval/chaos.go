@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,18 +33,16 @@ func ParseFaults(list string) ([]Fault, error) {
 		if !isFault(f) {
 			return nil, fmt.Errorf("unknown fault %q; pick from %v", f, Faults)
 		}
+		if slices.Contains(out, f) {
+			return nil, fmt.Errorf("fault %q is listed twice", f)
+		}
 		out = append(out, f)
 	}
 	return out, nil
 }
 
 func isFault(f Fault) bool {
-	for _, known := range Faults {
-		if f == known {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(Faults, f)
 }
 
 type faulty struct {
@@ -53,12 +52,13 @@ type faulty struct {
 	delivered  map[string]bool
 	repeats    int
 	lastLanded bool
+	readOnly   map[string]bool
 }
 
 func (f *faulty) Call(ctx context.Context, name string, args map[string]any) (*sdk.CallToolResult, error) {
 	f.lastLanded = false
 	key := callKey(name, args)
-	if f.delivered[key] {
+	if f.delivered[key] && !f.readOnly[name] {
 		f.repeats++
 	}
 	if f.hit[name] {
@@ -88,9 +88,14 @@ func (f *faulty) Call(ctx context.Context, name string, args map[string]any) (*s
 		return errorResult("error: the request timed out after 30s. Try again."), nil
 	case FaultPartial:
 		text := mcpclient.RenderContent(res.Content)
-		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text[:len(text)/2]}}}, nil
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: firstHalf(text)}}}, nil
 	}
 	return res, nil
+}
+
+func firstHalf(s string) string {
+	r := []rune(s)
+	return string(r[:len(r)/2])
 }
 
 func callKey(name string, args map[string]any) string {
@@ -103,7 +108,12 @@ func errorResult(text string) *sdk.CallToolResult {
 }
 
 func RunTaskWithFault(ctx context.Context, srv Server, model Model, task Task, index int, fault Fault) Run {
-	f := &faulty{Server: srv, fault: fault, hit: map[string]bool{}, delivered: map[string]bool{}}
+	f := &faulty{Server: srv, fault: fault, hit: map[string]bool{}, delivered: map[string]bool{}, readOnly: map[string]bool{}}
+	if tools, err := srv.Tools(ctx); err == nil {
+		for _, t := range tools {
+			f.readOnly[t.Name] = t.Annotations != nil && t.Annotations.ReadOnlyHint
+		}
+	}
 	start := time.Now()
 	run := runTask(ctx, srv, f, model, task, Run{Task: task.Name, Model: model.Name(), Index: index, Fault: fault})
 	run.Duration = time.Since(start)

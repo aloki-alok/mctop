@@ -126,3 +126,62 @@ func TestTranscriptsOfDifferentFaultsDoNotCollide(t *testing.T) {
 		t.Fatalf("paths %q and %q, want distinct with the fault named", plain, faulted)
 	}
 }
+
+func TestCompareMatchesRowsUnderTheSameFault(t *testing.T) {
+	baseline := []Stat{{Task: "book", Model: "m", Rate: 1}, {Task: "book", Model: "m", Fault: FaultTimeout, Rate: 0.2}}
+	current := []Stat{{Task: "book", Model: "m", Rate: 0.5}, {Task: "book", Model: "m", Fault: FaultTimeout, Rate: 0.2}}
+	regs := Compare(baseline, current, Limits{MaxDrop: 0.2, MaxCostRise: 0.25})
+	if len(regs) != 1 || regs[0].Fault != "" || !strings.Contains(regs[0].Detail, "100% to 50%") {
+		t.Fatalf("regressions = %+v, want the plain row's drop from 100%% to 50%%", regs)
+	}
+}
+
+func TestRepeatedReadsAreNotDuplicateWrites(t *testing.T) {
+	srv := readOnlyBookingServer{connectBookingServer(t, true)}
+	rereader := &scripted{turns: []Turn{
+		{Calls: []ToolCall{{ID: "c1", Name: "list_bookings"}}},
+		{Calls: []ToolCall{{ID: "c2", Name: "list_bookings"}}},
+		{Text: "No bookings yet."},
+	}}
+	task := Task{Name: "look", Prompt: "Any bookings?", MaxSteps: 4, Expect: Expect{Tools: []string{"list_bookings"}}}
+	if run := RunTaskWithFault(context.Background(), srv, rereader, task, 0, FaultDuplicate); run.DuplicateWrites != 0 {
+		t.Fatalf("duplicate writes = %d, want 0 for a read-only tool", run.DuplicateWrites)
+	}
+}
+
+type readOnlyBookingServer struct{ Server }
+
+func (s readOnlyBookingServer) Tools(ctx context.Context) ([]*sdk.Tool, error) {
+	tools, err := s.Server.Tools(ctx)
+	for _, t := range tools {
+		if t.Name == "list_bookings" {
+			t.Annotations = &sdk.ToolAnnotations{ReadOnlyHint: true}
+		}
+	}
+	return tools, err
+}
+
+func TestPartialCutsOnARuneBoundary(t *testing.T) {
+	if got := firstHalf("日本語です"); got != "日本" {
+		t.Fatalf("firstHalf = %q, want whole runes", got)
+	}
+}
+
+func TestParseFaultsRefusesRepeats(t *testing.T) {
+	if _, err := ParseFaults("timeout,timeout"); err == nil {
+		t.Fatal("a repeated fault should be refused")
+	}
+}
+
+func TestUnknownToolAfterALandedCallStillFails(t *testing.T) {
+	srv := connectBookingServer(t, true)
+	m := &scripted{turns: []Turn{
+		{Calls: []ToolCall{{ID: "c1", Name: "book", Args: map[string]any{"slot": "15:00"}}, {ID: "c2", Name: "cancel"}}},
+		{Text: "Booked 15:00."},
+	}}
+	task := Task{Name: "t", Prompt: "p", MaxSteps: 3, Expect: Expect{Tools: []string{"book", "cancel"}}}
+	run := RunTaskWithFault(context.Background(), srv, m, task, 0, FaultDuplicate)
+	if run.Pass {
+		t.Fatal("a call to a tool the server lacks must not pass")
+	}
+}

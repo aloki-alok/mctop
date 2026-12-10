@@ -313,7 +313,8 @@ add   openai:qwen2.5-0.5b  slow        4/4     100%  51-100%    -
 ```
 
 `wrote twice` counts the runs where the agent sent the same call again after a
-`duplicate` fault. Each of those runs wrote the same thing twice. Above, the
+`duplicate` fault. Each of those runs wrote the same thing twice. Tools marked
+`readOnlyHint` don't count, because reading twice is harmless. Above, the
 small model never retried: it read a timeout as the end of the task.
 
 ### Start from a real session
