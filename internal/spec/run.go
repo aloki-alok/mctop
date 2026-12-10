@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/aloki-alok/mctop/mcpclient"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type Result struct {
@@ -20,7 +21,7 @@ func Run(ctx context.Context, c *mcpclient.Client, s *Spec) []Result {
 	results = append(results, checkTools(ctx, c, s.Expect.Tools)...)
 	results = append(results, checkSchemas(ctx, c, s.Expect.Schemas)...)
 	for _, call := range s.Calls {
-		results = append(results, runCall(ctx, c, call))
+		results = append(results, CheckCall(ctx, c, call))
 	}
 	return results
 }
@@ -85,7 +86,11 @@ func checkSchemas(ctx context.Context, c *mcpclient.Client, want map[string]any)
 	return results
 }
 
-func runCall(ctx context.Context, c *mcpclient.Client, call Call) Result {
+type Caller interface {
+	Call(ctx context.Context, name string, args map[string]any) (*sdk.CallToolResult, error)
+}
+
+func CheckCall(ctx context.Context, c Caller, call Call) Result {
 	name := "call " + call.Tool
 	res, err := c.Call(ctx, call.Tool, call.Args)
 	if err != nil {

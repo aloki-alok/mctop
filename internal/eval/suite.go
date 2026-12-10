@@ -29,8 +29,9 @@ type Task struct {
 }
 
 type Expect struct {
-	Tools          []string `yaml:"tools,omitempty"`
-	AnswerContains string   `yaml:"answer_contains,omitempty"`
+	Tools          []string   `yaml:"tools,omitempty"`
+	AnswerContains string     `yaml:"answer_contains,omitempty"`
+	Check          *spec.Call `yaml:"check,omitempty"`
 }
 
 func Load(path string) (*Suite, error) {
@@ -83,6 +84,8 @@ func (s Suite) validate() error {
 			return fmt.Errorf("task %q has a negative max_steps", t.Name)
 		case t.Prompt == "":
 			return fmt.Errorf("task %q is missing a prompt", t.Name)
+		case t.Expect.Check != nil && t.Expect.Check.Tool == "":
+			return fmt.Errorf("task %q has a check with no tool", t.Name)
 		case len(t.Expect.Tools) == 0 && t.Expect.AnswerContains == "":
 			return fmt.Errorf("task %q needs expect.tools or expect.answer_contains, or every run passes", t.Name)
 		}

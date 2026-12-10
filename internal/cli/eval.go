@@ -10,6 +10,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/aloki-alok/mctop/internal/eval"
+	"github.com/aloki-alok/mctop/internal/spec"
 	"github.com/aloki-alok/mctop/internal/ui"
 	"github.com/aloki-alok/mctop/mcpclient"
 )
@@ -178,24 +179,31 @@ func parseModels(refs []string) ([]eval.Model, error) {
 }
 
 func evaluate(ctx context.Context, suite *eval.Suite, models []eval.Model, progress io.Writer) ([]eval.Run, error) {
-	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
-	defer cancel()
-	client, err := dial(dialCtx, suite.Server.Target(), mcpclient.Options{Headers: suite.Server.Headers, SSE: suite.Server.SSE})
-	if err != nil {
-		return nil, err
-	}
-	defer client.Close()
-
 	var runs []eval.Run
 	for _, task := range suite.Tasks {
 		for _, model := range models {
 			for i := range suite.Runs {
 				fmt.Fprintf(progress, "%s  %s  run %d/%d\n", task.Name, model.Name(), i+1, suite.Runs)
-				runs = append(runs, eval.RunTask(ctx, client, model, task, i))
+				run, err := runFresh(ctx, suite.Server, model, task, i)
+				if err != nil {
+					return nil, err
+				}
+				runs = append(runs, run)
 			}
 		}
 	}
 	return runs, nil
+}
+
+func runFresh(ctx context.Context, server spec.Server, model eval.Model, task eval.Task, index int) (eval.Run, error) {
+	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	client, err := dial(dialCtx, server.Target(), mcpclient.Options{Headers: server.Headers, SSE: server.SSE})
+	if err != nil {
+		return eval.Run{}, err
+	}
+	defer client.Close()
+	return eval.RunTask(ctx, client, model, task, index), nil
 }
 
 func printRegressions(regs []eval.Regression, baseline string) {
