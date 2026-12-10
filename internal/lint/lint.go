@@ -10,7 +10,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const LatestProtocol = "2025-11-25"
+var LatestProtocol = sdk.SupportedProtocolVersions()[0]
 
 const (
 	heavyToolTokens     = 1000
@@ -110,7 +110,7 @@ func serverFindings(s Server, total int) []Finding {
 	if s.ProtocolVersion != "" && s.ProtocolVersion < LatestProtocol {
 		fs = append(fs, Finding{Rule: "old-protocol", Severity: Low,
 			Message: fmt.Sprintf("the server speaks MCP %s, the current spec is %s", s.ProtocolVersion, LatestProtocol),
-			Fix:     "upgrade the server's MCP SDK to get structured output, elicitation and the newer auth flow"})
+			Fix:     "upgrade the server's MCP SDK: 2026-07-28 drops the handshake and session ids, so any replica can answer any request"})
 	}
 	if total > heavyListTokens {
 		fs = append(fs, Finding{Rule: "heavy-tool-list", Severity: Medium,
