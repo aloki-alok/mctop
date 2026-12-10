@@ -94,10 +94,32 @@ func argumentList(d Def) string {
 	}
 	var args []string
 	for _, name := range slices.Sorted(maps.Keys(props)) {
-		if required[name] {
-			name += " (required)"
-		}
-		args = append(args, name)
+		args = append(args, argumentLine(name, props[name], required[name]))
 	}
-	return " Arguments: " + strings.Join(args, ", ") + "."
+	return "\n  Arguments:\n" + strings.Join(args, "\n")
+}
+
+func argumentLine(name string, raw any, required bool) string {
+	schema, _ := raw.(map[string]any)
+	var notes []string
+	if t, ok := schema["type"].(string); ok {
+		notes = append(notes, t)
+	}
+	if required {
+		notes = append(notes, "required")
+	}
+	line := "  - " + name
+	if len(notes) > 0 {
+		line += " (" + strings.Join(notes, ", ") + ")"
+	}
+	desc, _ := schema["description"].(string)
+	desc, _, _ = strings.Cut(desc, "Location: ")
+	desc = strings.TrimSpace(desc)
+	if enum, ok := schema["enum"].([]any); ok {
+		desc = strings.TrimSpace(desc + fmt.Sprintf(" One of %v.", enum))
+	}
+	if desc != "" {
+		line += ": " + desc
+	}
+	return line
 }

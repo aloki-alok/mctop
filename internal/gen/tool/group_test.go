@@ -35,7 +35,7 @@ func TestGroupsMakeOneToolPerResource(t *testing.T) {
 			t.Errorf("description does not list %s:\n%s", action, g.Description)
 		}
 	}
-	if !strings.Contains(g.Description, "petId (required)") || !strings.Contains(g.Description, "limit") {
+	if !strings.Contains(g.Description, "petId (string, required)") || !strings.Contains(g.Description, "limit") {
 		t.Errorf("description should name each action's arguments:\n%s", g.Description)
 	}
 	enum := g.InputSchema["properties"].(map[string]any)["action"].(map[string]any)["enum"].([]string)
@@ -56,5 +56,17 @@ func TestGroupsFallBackToThePathAndStayReadOnly(t *testing.T) {
 	groups := Groups(Defs(doc, false, Filter{}))
 	if len(groups) != 2 || groups[0].Name != "health" || groups[1].Name != "orders" || len(groups[1].Actions) != 2 || !groups[1].ReadOnly {
 		t.Fatalf("groups = %+v, want health and a read-only orders with 2 actions", groups)
+	}
+}
+
+func TestGroupDescriptionCarriesArgumentTypesAndHints(t *testing.T) {
+	g := Groups(Defs(petstore(t), false, Filter{}))[0]
+	if strings.Contains(g.Description, "Location:") {
+		t.Errorf("internal location notes leaked into the description:\n%s", g.Description)
+	}
+	for _, want := range []string{"name (string, required): the pet's name", "species (string): dog, cat, etc.", "limit (integer)"} {
+		if !strings.Contains(g.Description, want) {
+			t.Errorf("description missing %q:\n%s", want, g.Description)
+		}
 	}
 }

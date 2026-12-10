@@ -35,6 +35,9 @@ func parseGenArgs(args []string) (genArgs, error) {
 	if err != nil {
 		return genArgs{}, err
 	}
+	if conn.SSE {
+		return genArgs{}, fmt.Errorf("--sse is for connecting to a server; gen serves one")
+	}
 	a := genArgs{shape: server.ShapeEndpoint, headers: conn.Headers, timeout: 30 * time.Second}
 	for i := 0; i < len(rest); i++ {
 		flag := rest[i]
@@ -76,6 +79,9 @@ func parseGenArgs(args []string) (genArgs, error) {
 			}
 		case "--http":
 			a.http = val
+			if strings.HasPrefix(val, ":") {
+				a.http = "127.0.0.1" + val
+			}
 		}
 	}
 	if a.spec == "" {

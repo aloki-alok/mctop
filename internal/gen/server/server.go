@@ -113,6 +113,13 @@ func (u upstream) groupHandler(g tool.Group) sdk.ToolHandler {
 }
 
 func (u upstream) call(ctx context.Context, d tool.Def, args map[string]any) *sdk.CallToolResult {
+	if required, ok := d.InputSchema["required"].([]string); ok {
+		for _, name := range required {
+			if _, present := args[name]; !present {
+				return toolError(fmt.Sprintf("%s needs %s; required: %s", d.Name, name, strings.Join(required, ", ")))
+			}
+		}
+	}
 	hreq, err := tool.BuildRequest(ctx, d, u.base, args)
 	if err != nil {
 		return toolError(err.Error())

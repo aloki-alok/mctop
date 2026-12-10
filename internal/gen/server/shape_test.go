@@ -91,3 +91,32 @@ func TestTaskShapeNamesTheActionsOnAWrongOne(t *testing.T) {
 		t.Fatalf("result %q (error %v), upstream %v; want an error listing the actions and no upstream call", text, res.IsError, *hits)
 	}
 }
+
+func TestMissingRequiredArgumentIsRefusedBeforeTheUpstream(t *testing.T) {
+	for _, shape := range []Shape{ShapeEndpoint, ShapeTask} {
+		cs, hits := connectGen(t, shape)
+		name, args := "createPet", map[string]any{"species": "dog"}
+		if shape == ShapeTask {
+			name, args = "pets", map[string]any{"action": "createPet", "arguments": map[string]any{"species": "dog"}}
+		}
+		res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: name, Arguments: args})
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := res.Content[0].(*sdk.TextContent).Text
+		if !res.IsError || !strings.Contains(text, "name") || len(*hits) != 0 {
+			t.Errorf("%s: result %q (error %v), upstream %v; want a refusal naming name", shape, text, res.IsError, *hits)
+		}
+	}
+}
+
+func TestTaskShapeSendsTheBody(t *testing.T) {
+	cs, hits := connectGen(t, ShapeTask)
+	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "pets", Arguments: map[string]any{"action": "createPet", "arguments": map[string]any{"name": "Biscuit"}}})
+	if err != nil || res.IsError {
+		t.Fatalf("call = %+v, %v", res, err)
+	}
+	if strings.Join(*hits, ";") != "POST /pets" {
+		t.Fatalf("upstream saw %v", *hits)
+	}
+}

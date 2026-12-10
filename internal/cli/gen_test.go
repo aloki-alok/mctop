@@ -24,3 +24,16 @@ func TestParseGenArgs(t *testing.T) {
 		}
 	}
 }
+
+func TestGenRefusesSSEAndBindsLocalhost(t *testing.T) {
+	if _, err := parseGenArgs([]string{"api.yaml", "--sse"}); err == nil {
+		t.Fatal("--sse means nothing to gen and should be refused")
+	}
+	a, err := parseGenArgs([]string{"api.yaml", "--http", ":8811"})
+	if err != nil || a.http != "127.0.0.1:8811" {
+		t.Fatalf("http = %q, %v; want a bare port bound to localhost", a.http, err)
+	}
+	if b, _ := parseGenArgs([]string{"api.yaml", "--http", "0.0.0.0:8811"}); b.http != "0.0.0.0:8811" {
+		t.Fatalf("an explicit host should stay, got %q", b.http)
+	}
+}
