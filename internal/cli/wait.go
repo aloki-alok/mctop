@@ -17,31 +17,39 @@ import (
 )
 
 const (
-	waitUsage      = "usage: mctop wait <target> [--webhook ADDR] [--http ADDR] [--sse] [-H \"Name: value\"]"
+	waitUsage      = "usage: mctop wait <target> [--webhook ADDR] [--webhook-secret S] [--http ADDR] [--sse] [-H \"Name: value\"]"
 	defaultWebhook = "127.0.0.1:8790"
 )
 
 type waitArgs struct {
 	guardArgs
 	webhook string
+	secret  string
 }
 
 func parseWaitArgs(args []string) (waitArgs, error) {
-	a := waitArgs{webhook: defaultWebhook}
+	a := waitArgs{webhook: defaultWebhook, secret: os.Getenv("MCTOP_WEBHOOK_SECRET")}
 	var rest []string
 	for i := 0; i < len(args); i++ {
-		if args[i] != "--webhook" {
+		if args[i] != "--webhook" && args[i] != "--webhook-secret" {
 			rest = append(rest, args[i])
 			continue
 		}
 		if i+1 >= len(args) {
-			return a, fmt.Errorf("--webhook needs an address, such as :8790")
+			return a, fmt.Errorf("%s needs a value", args[i])
 		}
-		a.webhook = args[i+1]
-		if strings.HasPrefix(a.webhook, ":") {
-			a.webhook = "127.0.0.1" + a.webhook
+		if args[i] == "--webhook-secret" {
+			a.secret = args[i+1]
+		} else {
+			a.webhook = args[i+1]
+			if strings.HasPrefix(a.webhook, ":") {
+				a.webhook = "127.0.0.1" + a.webhook
+			}
 		}
 		i++
+	}
+	if host, _, err := net.SplitHostPort(a.webhook); err == nil && a.secret == "" && !isLoopback(host) {
+		return a, fmt.Errorf("a webhook on %s takes anyone's POST into the agent's context; set --webhook-secret", a.webhook)
 	}
 	g, err := parseGuardArgs(rest)
 	if err != nil {
@@ -52,6 +60,14 @@ func parseWaitArgs(args []string) (waitArgs, error) {
 	}
 	a.guardArgs = g
 	return a, nil
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func Wait(args []string) int {
@@ -70,7 +86,7 @@ func Wait(args []string) int {
 		fmt.Fprintln(os.Stderr, "mctop: webhook listener:", err)
 		return 1
 	}
-	hooks := &http.Server{Handler: wait.Webhooks(hub), ReadHeaderTimeout: 10 * time.Second}
+	hooks := &http.Server{Handler: wait.WebhooksWithSecret(hub, a.secret), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = hooks.Serve(ln) }()
 	defer hooks.Close()
 	fmt.Fprintf(os.Stderr, "mctop: webhooks at http://%s/hook/NAME\n", ln.Addr())

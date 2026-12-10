@@ -2,6 +2,7 @@ package wait
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,17 +51,17 @@ func (f Filter) matches(e Event) bool {
 }
 
 func sameName(asked, got string) bool {
-	a, g := fold(asked), fold(got)
-	return a != "" && g != "" && (strings.Contains(a, g) || strings.Contains(g, a))
+	a, g := words(asked), words(got)
+	if n := len(a); n > 1 && slices.Contains([]string{"webhook", "hook", "event"}, a[n-1]) {
+		a = a[:n-1]
+	}
+	return len(a) > 0 && slices.Equal(a, g)
 }
 
-func fold(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			return unicode.ToLower(r)
-		}
-		return -1
-	}, s)
+func words(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
 }
 
 type Hub struct {
@@ -80,8 +81,15 @@ func (h *Hub) Publish(e Event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.queue = append(h.queue, e)
-	if len(h.queue) > maxQueued {
-		h.queue = h.queue[len(h.queue)-maxQueued:]
+	same := 0
+	for i := len(h.queue) - 1; i >= 0; i-- {
+		if h.queue[i].Name != e.Name {
+			continue
+		}
+		if same++; same > maxQueued {
+			h.queue = append(h.queue[:i], h.queue[i+1:]...)
+			break
+		}
 	}
 	close(h.arrived)
 	h.arrived = make(chan struct{})
@@ -120,11 +128,24 @@ func (h *Hub) Names() []string {
 }
 
 func Webhooks(h *Hub) http.Handler {
+	return WebhooksWithSecret(h, "")
+}
+
+func WebhooksWithSecret(h *Hub, secret string) http.Handler {
+	want := []byte("Bearer " + secret)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /hook/{name}", func(w http.ResponseWriter, r *http.Request) {
-		data, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes))
+		if secret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
+			http.Error(w, "missing or wrong Authorization: Bearer secret", http.StatusUnauthorized)
+			return
+		}
+		data, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes+1))
 		if err != nil {
 			http.Error(w, "read body: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if len(data) > maxBodyBytes {
+			http.Error(w, fmt.Sprintf("body over %d bytes", maxBodyBytes), http.StatusRequestEntityTooLarge)
 			return
 		}
 		var body any = string(data)

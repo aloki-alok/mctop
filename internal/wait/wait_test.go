@@ -211,20 +211,69 @@ func TestTimeoutNamesTheEventsThatDidArrive(t *testing.T) {
 	}
 }
 
-func TestNamesMatchLoosely(t *testing.T) {
-	h := NewHub()
-	h.Publish(Event{Source: SourceWebhook, Name: "deploy", Body: "v1"})
-	h.Publish(Event{Source: SourceWebhook, Name: "ci", Body: "red"})
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	for _, asked := range []string{"deploy_webhook", "Deploy"} {
-		h.Publish(Event{Source: SourceWebhook, Name: "deploy", Body: "v1"})
-		if ev, err := h.Next(ctx, Filter{Name: asked}); err != nil || ev.Name != "deploy" {
-			t.Fatalf("asked %q: event %+v, %v", asked, ev, err)
+func TestNamesMatchByWholeWords(t *testing.T) {
+	for asked, want := range map[string]bool{
+		"deploy": true, "Deploy": true, "deploy_webhook": true, "deploy-hook": true, "deploy event": true,
+		"d": false, "deploy-staging": false, "redeploy": false, "": false,
+	} {
+		if got := sameName(asked, "deploy"); got != want {
+			t.Errorf("sameName(%q, deploy) = %v, want %v", asked, got, want)
 		}
 	}
-	if _, err := h.Next(ctx, Filter{Name: "build"}); err == nil {
-		t.Fatal("build should not match deploy or ci")
+	if sameName("deploy", "deploy-staging") {
+		t.Error("a wait for deploy must not wake on deploy-staging")
+	}
+}
+
+func TestAFloodOfOtherNamesKeepsTheAwaitedEvent(t *testing.T) {
+	h := NewHub()
+	h.Publish(Event{Source: SourceWebhook, Name: "want", Body: "yes"})
+	for i := range maxQueued + 10 {
+		h.Publish(Event{Source: SourceWebhook, Name: "noise", Body: i})
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if ev, err := h.Next(ctx, Filter{Name: "want"}); err != nil || ev.Body != "yes" {
+		t.Fatalf("event %+v, %v; the awaited event was evicted", ev, err)
+	}
+}
+
+func TestWebhookSecret(t *testing.T) {
+	h := NewHub()
+	ts := httptest.NewServer(WebhooksWithSecret(h, "s3cret"))
+	defer ts.Close()
+	post := func(auth string) int {
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/hook/deploy", strings.NewReader("{}"))
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode
+	}
+	if c := post(""); c != http.StatusUnauthorized {
+		t.Fatalf("no secret: %d, want 401", c)
+	}
+	if c := post("Bearer wrong"); c != http.StatusUnauthorized {
+		t.Fatalf("wrong secret: %d, want 401", c)
+	}
+	if c := post("Bearer s3cret"); c != http.StatusAccepted {
+		t.Fatalf("right secret: %d, want 202", c)
+	}
+	if names := h.Names(); len(names) != 1 {
+		t.Fatalf("only the authorized post should publish, got %v", names)
+	}
+}
+
+func TestOversizedWebhookIsRefused(t *testing.T) {
+	h := NewHub()
+	ts := httptest.NewServer(Webhooks(h))
+	defer ts.Close()
+	resp, err := http.Post(ts.URL+"/hook/big", "text/plain", strings.NewReader(strings.Repeat("x", maxBodyBytes+1)))
+	if err != nil || resp.StatusCode != http.StatusRequestEntityTooLarge || len(h.Names()) != 0 {
+		t.Fatalf("status %v, err %v, queued %v; want 413 and nothing published", resp.StatusCode, err, h.Names())
 	}
 }
 

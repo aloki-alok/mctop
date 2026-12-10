@@ -424,9 +424,18 @@ claude mcp add ci -- mctop wait "npx -y some-ci-server" --webhook :8790
 ```
 
 Point your CI's webhook at `/hook/deploy`, and the agent's wait for the deploy
-takes one tool call. Events that arrive before the agent asks are kept, so none
-are lost (up to the last 100). `mctop eval` reports `polls`, the repeated
-identical calls in a run, so you can see the turns that polling costs.
+takes one tool call. Names match by whole words, ignoring case and a trailing
+"webhook", "hook" or "event", so `deploy_webhook` finds `deploy` but
+`deploy-staging` does not. Events that arrive before the agent asks are kept,
+up to the last 100 of each name. Each event wakes one waiting agent.
+
+A webhook body lands in the agent's context, so treat the endpoint as an input
+to the agent. Set `--webhook-secret` (or `MCTOP_WEBHOOK_SECRET`), and the
+endpoint requires `Authorization: Bearer <secret>`. mctop refuses to listen
+beyond localhost without one.
+
+`mctop eval` reports `polls`: calls that repeat an earlier call and get the
+same answer back, the turns that polling costs.
 
 ## Let an agent test its own server
 

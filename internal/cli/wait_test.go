@@ -13,7 +13,11 @@ func TestParseWaitArgs(t *testing.T) {
 	if d, _ := parseWaitArgs([]string{"x"}); d.webhook != defaultWebhook {
 		t.Fatalf("default webhook = %q", d.webhook)
 	}
-	for _, bad := range [][]string{{}, {"x", "--webhook"}, {"x", "--config", "g.yaml"}} {
+	if s, err := parseWaitArgs([]string{"x", "--webhook", "0.0.0.0:9001", "--webhook-secret", "k"}); err != nil || s.secret != "k" {
+		t.Fatalf("an exposed webhook with a secret should parse, got %+v, %v", s, err)
+	}
+	t.Setenv("MCTOP_WEBHOOK_SECRET", "")
+	for _, bad := range [][]string{{}, {"x", "--webhook"}, {"x", "--config", "g.yaml"}, {"x", "--webhook", "0.0.0.0:9001"}} {
 		if _, err := parseWaitArgs(bad); err == nil {
 			t.Errorf("%v should be refused", bad)
 		}

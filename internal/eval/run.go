@@ -105,7 +105,7 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 
 	run.Transcript = []Message{{Role: RoleUser, Text: task.Prompt}}
 	var attempts []attempt
-	seen := map[string]bool{}
+	lastResult := map[string]string{}
 	for run.Steps < task.MaxSteps {
 		run.Steps++
 		turn, err := model.Next(ctx, run.Transcript, defs)
@@ -130,17 +130,21 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 			if !known {
 				name = call.Name
 			}
-			if key := callKey(name, call.Args); seen[key] {
-				run.Polls++
-			} else {
-				seen[key] = true
-			}
+			key := callKey(name, call.Args)
 			result := callTool(ctx, agent, name, known, call)
 			failed := result.IsError
 			if f, ok := agent.(*faulty); ok && known && f.lastLanded {
 				failed = false
 			}
 			attempts = append(attempts, attempt{step: run.Steps, tool: name, known: known, isError: failed, result: result.Text})
+			if prev, ok := lastResult[key]; ok && !failed && prev == result.Text {
+				run.Polls++
+			}
+			if !failed {
+				lastResult[key] = result.Text
+			} else {
+				delete(lastResult, key)
+			}
 			run.Transcript = append(run.Transcript, result)
 		}
 	}
