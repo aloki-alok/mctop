@@ -180,7 +180,7 @@ It checks for:
 - undocumented parameters,
 - a missing `outputSchema` or missing annotations,
 - tools that cost over 1,000 tokens,
-- duplicate or overlapping descriptions,
+- duplicate names, and duplicate or overlapping descriptions,
 - a tool list over 10,000 tokens,
 - an old protocol version.
 

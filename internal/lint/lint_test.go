@@ -1,6 +1,7 @@
 package lint
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -79,7 +80,7 @@ func TestEachToolRule(t *testing.T) {
 
 func TestDuplicateAndOverlappingDescriptions(t *testing.T) {
 	a, b, c := goodTool("a"), goodTool("b"), goodTool("c")
-	c.Description = "Fetch the current weather for a town and report it in celsius degrees."
+	c.Description = "Fetch the current weather for a city and report it in celsius now."
 	a.Description = "Fetch the current weather for a city and report it in celsius."
 	b.Description = a.Description
 	r := Lint(Server{ProtocolVersion: LatestProtocol, Tools: []*sdk.Tool{a, b, c}})
@@ -91,6 +92,31 @@ func TestDuplicateAndOverlappingDescriptions(t *testing.T) {
 	}
 	if got := rulesFor(r, "a"); len(got) != 0 {
 		t.Fatalf("the first of a pair is not flagged, got %v", got)
+	}
+}
+
+func TestDistinctTemplatedToolsDoNotOverlap(t *testing.T) {
+	a, b := goodTool("a"), goodTool("b")
+	a.Description = "List all open issues in the repository"
+	b.Description = "List all closed issues in the repository"
+	r := Lint(Server{ProtocolVersion: LatestProtocol, Tools: []*sdk.Tool{a, b}})
+	if got := rulesFor(r, "b"); slices.Contains(got, "overlapping-tools") {
+		t.Fatalf("open and closed issue tools are distinct, got %v", got)
+	}
+}
+
+func TestDuplicateToolName(t *testing.T) {
+	first, second := goodTool("a"), goodTool("a")
+	second.Description = fixtureDescriptions["b"]
+	r := Lint(Server{ProtocolVersion: LatestProtocol, Tools: []*sdk.Tool{first, second}})
+	var dup int
+	for _, f := range r.Findings {
+		if f.Rule == "duplicate-name" {
+			dup++
+		}
+	}
+	if dup != 1 {
+		t.Fatalf("want one duplicate-name finding, got %d in %v", dup, r.Findings)
 	}
 }
 
@@ -128,7 +154,12 @@ func TestScoreIsMeanOfToolsMinusServerPenalties(t *testing.T) {
 
 func TestTokensSumEveryTool(t *testing.T) {
 	r := Lint(Server{ProtocolVersion: LatestProtocol, Tools: []*sdk.Tool{goodTool("a"), goodTool("b")}})
-	if r.Tokens < 40 || r.Tokens > 400 {
-		t.Fatalf("tokens %d out of the plausible range for two small tools", r.Tokens)
+	bytes := 0
+	for _, tool := range []*sdk.Tool{goodTool("a"), goodTool("b")} {
+		b, _ := json.Marshal(tool)
+		bytes += len(b)
+	}
+	if r.Tokens*4 < bytes || r.Tokens*4 > bytes+8 {
+		t.Fatalf("tokens %d, want about %d bytes / 4", r.Tokens, bytes)
 	}
 }

@@ -16,7 +16,7 @@ const (
 	heavyToolTokens     = 1000
 	heavyListTokens     = 10000
 	minDescriptionWords = 5
-	overlapThreshold    = 0.7
+	overlapThreshold    = 0.8
 	minOverlapWords     = 4
 )
 
@@ -62,17 +62,18 @@ type Report struct {
 
 func Lint(s Server) Report {
 	r := Report{ToolTokens: make(map[string]int, len(s.Tools)), Findings: []Finding{}}
-	for _, t := range s.Tools {
-		n := tokens(t)
-		r.ToolTokens[t.Name] = n
-		r.Tokens += n
+	sizes := make([]int, len(s.Tools))
+	for i, t := range s.Tools {
+		sizes[i] = tokens(t)
+		r.ToolTokens[t.Name] += sizes[i]
+		r.Tokens += sizes[i]
 	}
 	r.Findings = append(r.Findings, serverFindings(s, r.Tokens)...)
 	serverPenalty := penalty(r.Findings)
 
 	toolScores := 0
 	for i, t := range s.Tools {
-		found := toolFindings(t, r.ToolTokens[t.Name])
+		found := toolFindings(t, sizes[i])
 		found = append(found, sameAsEarlier(s.Tools[:i], t)...)
 		r.Findings = append(r.Findings, found...)
 		toolScores += max(0, 100-penalty(found))
@@ -172,6 +173,13 @@ func undocumentedParams(schema any) []string {
 }
 
 func sameAsEarlier(earlier []*sdk.Tool, t *sdk.Tool) []Finding {
+	for _, e := range earlier {
+		if e.Name == t.Name {
+			return []Finding{{Rule: "duplicate-name", Severity: High, Tool: t.Name,
+				Message: "another tool has the same name, so calls reach only one of them",
+				Fix:     "give every tool a unique name"}}
+		}
+	}
 	desc := strings.TrimSpace(t.Description)
 	if desc == "" {
 		return nil
