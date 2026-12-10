@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"text/tabwriter"
@@ -112,33 +113,15 @@ func Eval(args []string) int {
 	if a.runs > 0 {
 		suite.Runs = a.runs
 	}
-	models := make([]eval.Model, len(a.models))
-	for i, ref := range a.models {
-		if models[i], err = eval.ParseModel(ref); err != nil {
-			fmt.Fprintln(os.Stderr, "mctop:", err)
-			return 2
-		}
+	models, err := parseModels(a.models)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "mctop:", err)
+		return 2
 	}
-
-	ctx := context.Background()
-	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
-	defer cancel()
-	target := suite.Server.Target()
-	client, err := mcpclient.Connect(dialCtx, target, mcpclient.Options{Headers: withAuth(dialCtx, target, suite.Server.Headers), SSE: suite.Server.SSE})
+	runs, err := evaluate(context.Background(), suite, models, os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 1
-	}
-	defer client.Close()
-
-	var runs []eval.Run
-	for _, task := range suite.Tasks {
-		for _, model := range models {
-			for i := range suite.Runs {
-				fmt.Fprintf(os.Stderr, "%s  %s  run %d/%d\n", task.Name, model.Name(), i+1, suite.Runs)
-				runs = append(runs, eval.RunTask(ctx, client, model, task, i))
-			}
-		}
 	}
 
 	saved := map[int]string{}
@@ -180,6 +163,39 @@ func Eval(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+func parseModels(refs []string) ([]eval.Model, error) {
+	models := make([]eval.Model, len(refs))
+	for i, ref := range refs {
+		m, err := eval.ParseModel(ref)
+		if err != nil {
+			return nil, err
+		}
+		models[i] = m
+	}
+	return models, nil
+}
+
+func evaluate(ctx context.Context, suite *eval.Suite, models []eval.Model, progress io.Writer) ([]eval.Run, error) {
+	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	client, err := dial(dialCtx, suite.Server.Target(), mcpclient.Options{Headers: suite.Server.Headers, SSE: suite.Server.SSE})
+	if err != nil {
+		return nil, err
+	}
+	defer client.Close()
+
+	var runs []eval.Run
+	for _, task := range suite.Tasks {
+		for _, model := range models {
+			for i := range suite.Runs {
+				fmt.Fprintf(progress, "%s  %s  run %d/%d\n", task.Name, model.Name(), i+1, suite.Runs)
+				runs = append(runs, eval.RunTask(ctx, client, model, task, i))
+			}
+		}
+	}
+	return runs, nil
 }
 
 func printRegressions(regs []eval.Regression, baseline string) {

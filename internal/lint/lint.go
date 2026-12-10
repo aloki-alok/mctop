@@ -20,24 +20,23 @@ const (
 	minOverlapWords     = 4
 )
 
-type Severity int
+type Severity string
 
 const (
-	Low Severity = iota
-	Medium
-	High
+	Low    Severity = "low"
+	Medium Severity = "medium"
+	High   Severity = "high"
 )
 
-func (s Severity) String() string {
-	return [...]string{"low", "medium", "high"}[s]
-}
-
 func (s Severity) Weight() int {
-	return [...]int{3, 10, 25}[s]
-}
-
-func (s Severity) MarshalJSON() ([]byte, error) {
-	return json.Marshal(s.String())
+	switch s {
+	case High:
+		return 25
+	case Medium:
+		return 10
+	default:
+		return 3
+	}
 }
 
 type Finding struct {

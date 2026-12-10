@@ -7,7 +7,13 @@ import (
 	"strings"
 
 	"github.com/aloki-alok/mctop/internal/oauth"
+	"github.com/aloki-alok/mctop/mcpclient"
 )
+
+func dial(ctx context.Context, target string, opts mcpclient.Options) (*mcpclient.Client, error) {
+	opts.Headers = withAuth(ctx, target, opts.Headers)
+	return mcpclient.Connect(ctx, target, opts)
+}
 
 func withAuth(ctx context.Context, target string, headers map[string]string) map[string]string {
 	if !isHTTP(target) || hasAuthorization(headers) {

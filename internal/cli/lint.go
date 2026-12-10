@@ -76,8 +76,7 @@ func Lint(args []string) int {
 
 	ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 	defer cancel()
-	a.conn.Headers = withAuth(ctx, a.target, a.conn.Headers)
-	client, err := mcpclient.Connect(ctx, a.target, a.conn)
+	client, err := dial(ctx, a.target, a.conn)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		hintLogin(a.target, err)
