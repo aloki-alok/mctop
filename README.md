@@ -328,6 +328,40 @@ mctop eval tasks.yaml --model openai:gpt-4.1-mini
 
 `--server` is the name the server has in Claude Code. Tool names are recorded as Claude Code shows them, with characters other than letters, digits, `_` and `-` turned into `_`. Edit the file to tighten any task before you run it.
 
+## Put a guard in front of a server
+
+`mctop guard` sits between agents and a server. A person sets the limits once:
+
+```yaml
+# guard.yaml
+budget_usd: 1.00
+prices:              # USD per call; tools not listed are free
+  send_sms: 0.05
+  create_invoice: 0.30
+allow_destructive: [archive_issue]
+dedupe_window: 10m   # the default
+```
+
+```
+mctop guard "npx -y some-mcp-server" --config guard.yaml --http :8800
+```
+
+- **Budget.** Each priced call is charged before it runs. Once the next call
+  would pass `budget_usd`, priced calls get a "budget reached" error, and free
+  tools keep working. Agents that connect to the same `--http` address share
+  one budget.
+- **Dry run.** A tool the server marks `destructiveHint` is not called. The
+  agent gets "dry run: would have run with {...}" instead, unless the tool is
+  listed in `allow_destructive`.
+- **Once-only writes.** A write repeated with the same arguments within
+  `dedupe_window` gets the first call's result and does not run again. This
+  holds even when the agent timed out and retried while the first call was still
+  running. Tools marked `readOnlyHint` run every time, and a write that failed
+  can be retried for real.
+
+Without `--http`, the guard serves one agent over stdio:
+`claude mcp add billing -- mctop guard "npx -y some-mcp-server" --config guard.yaml`.
+
 ## Let an agent test its own server
 
 `mctop mcp` serves mctop's checks as MCP tools. An agent building an MCP server can then inspect, lint, call, contract-test and eval it without a person running the CLI. Every tool returns structured data.
