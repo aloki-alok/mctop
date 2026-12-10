@@ -107,15 +107,28 @@ func errorResult(text string) *sdk.CallToolResult {
 	return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: text}}}
 }
 
+type Options struct {
+	Fault Fault
+	Mode  Mode
+}
+
 func RunTaskWithFault(ctx context.Context, srv Server, model Model, task Task, index int, fault Fault) Run {
-	f := &faulty{Server: srv, fault: fault, hit: map[string]bool{}, delivered: map[string]bool{}, readOnly: map[string]bool{}}
+	return RunTaskWith(ctx, srv, model, task, index, Options{Fault: fault})
+}
+
+func RunTaskWith(ctx context.Context, srv Server, model Model, task Task, index int, opts Options) Run {
+	seed := Run{Task: task.Name, Model: model.Name(), Index: index, Fault: opts.Fault, Mode: opts.Mode}
+	if opts.Fault == "" {
+		return traced(ctx, func(ctx context.Context) Run { return runTask(ctx, srv, srv, model, task, seed) })
+	}
+	f := &faulty{Server: srv, fault: opts.Fault, hit: map[string]bool{}, delivered: map[string]bool{}, readOnly: map[string]bool{}}
 	if tools, err := srv.Tools(ctx); err == nil {
 		for _, t := range tools {
 			f.readOnly[t.Name] = t.Annotations != nil && t.Annotations.ReadOnlyHint
 		}
 	}
 	return traced(ctx, func(ctx context.Context) Run {
-		run := runTask(ctx, srv, f, model, task, Run{Task: task.Name, Model: model.Name(), Index: index, Fault: fault})
+		run := runTask(ctx, srv, f, model, task, seed)
 		run.DuplicateWrites = f.repeats
 		return run
 	})

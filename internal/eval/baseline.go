@@ -31,15 +31,16 @@ func Compare(baseline, current []Stat, limits Limits) []Regression {
 	type key struct {
 		task, model string
 		fault       Fault
+		mode        Mode
 	}
 	before := make(map[key]Stat, len(baseline))
 	for _, s := range baseline {
-		before[key{s.Task, s.Model, s.Fault}] = s
+		before[key{s.Task, s.Model, s.Fault, s.Mode}] = s
 	}
 
 	var regs []Regression
 	for _, now := range current {
-		was, ok := before[key{now.Task, now.Model, now.Fault}]
+		was, ok := before[key{now.Task, now.Model, now.Fault, now.Mode}]
 		if !ok {
 			continue
 		}
