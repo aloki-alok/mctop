@@ -95,6 +95,13 @@ func (c *Client) Server() (name, version string) {
 	return "", ""
 }
 
+func (c *Client) ProtocolVersion() string {
+	if r := c.sess.InitializeResult(); r != nil {
+		return r.ProtocolVersion
+	}
+	return ""
+}
+
 // HasResources reports whether the server advertised the resources capability.
 // Calling resources/list on a server that lacks it can error and, over HTTP,
 // tear down the session, so callers gate on this.

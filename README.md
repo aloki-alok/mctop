@@ -22,6 +22,8 @@ Looking for the memcached monitor? That is a different mctop. This one speaks MC
 - **Script** it headless: `mctop ls` to list, `mctop call` for one-shot calls.
 - **Test** it in CI: `mctop test spec.yaml` runs a contract and exits non-zero
   when it breaks.
+- **Lint** it for agents: `mctop lint <target>` scores the tool list in seconds,
+  with no API key.
 
 ## Install
 
@@ -43,6 +45,7 @@ Then `mctop upgrade` keeps it current, however you installed it.
 ```
 mctop <target>                 open the interactive client against a server
 mctop ls <target>              list tools, resources, and prompts
+mctop lint <target>            score the tool list for agents, no API key needed
 mctop call <target> <tool>     call one tool and print the result
 mctop login <url>              log in to an OAuth-protected server
 mctop test <spec.yaml>         run a contract, exit 0 on pass, 1 on fail
@@ -156,6 +159,32 @@ run the spec:
     - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
     - run: mctop test spec.yaml --report json
 ```
+
+## Linting a server for agents
+
+`mctop lint` reads the tool list and scores it out of 100. Each finding names its tool and a fix. It needs no agent and no API key.
+
+```
+$ mctop lint "docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server"
+github-mcp-server v2.2.0 · MCP 2025-11-25
+score 86/100 · 46 tools · about 31309 tokens per agent turn
+
+server
+  medium  heavy-tool-list        the tool list costs about 31309 tokens on every agent turn
+                                 fix: split tools into toolsets an agent enables on demand, and trim long descriptions
+```
+
+It checks for:
+
+- empty or short descriptions,
+- undocumented parameters,
+- a missing `outputSchema` or missing annotations,
+- tools that cost over 1,000 tokens,
+- duplicate or overlapping descriptions,
+- a tool list over 10,000 tokens,
+- an old protocol version.
+
+Token counts are estimates. `--min-score N` exits 1 below N, so lint can gate CI. `--report json` prints the report as JSON.
 
 ## Measuring how often agents succeed
 
