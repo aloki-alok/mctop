@@ -16,13 +16,15 @@ type Recorder struct {
 	schemas map[string]any
 }
 
-func NewRecorder(target string, headers map[string]string, sse bool) *Recorder {
-	srv := Server{SSE: sse}
+func ServerFor(target string, sse bool) Server {
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
-		srv.URL = target
-	} else {
-		srv.Command = target
+		return Server{URL: target, SSE: sse}
 	}
+	return Server{Command: target, SSE: sse}
+}
+
+func NewRecorder(target string, headers map[string]string, sse bool) *Recorder {
+	srv := ServerFor(target, sse)
 	if len(headers) > 0 {
 		srv.Headers = make(map[string]string, len(headers))
 		for name := range headers {

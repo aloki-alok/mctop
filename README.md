@@ -46,6 +46,7 @@ Then `mctop upgrade` keeps it current, however you installed it.
 mctop <target>                 open the interactive client against a server
 mctop ls <target>              list tools, resources, and prompts
 mctop lint <target>            score the tool list for agents, no API key needed
+mctop tasks <session.jsonl>    turn a Claude Code session into eval tasks
 mctop mcp                      serve mctop's checks as MCP tools, for agents
 mctop call <target> <tool>     call one tool and print the result
 mctop login <url>              log in to an OAuth-protected server
@@ -263,6 +264,17 @@ add   openai:qwen2.5-0.5b  0/5       0%  0-43%      628/57         $0.000085  4.
 1 regression(s) against baseline.json:
   REGRESSED  add (openai:qwen2.5-0.5b): pass rate fell from 100% to 0%
 ```
+
+### Start from a real session
+
+Turn the prompts you already gave Claude Code into tasks. Each prompt that called the server becomes a task that expects the same tools, and the same answer when the agent repeated a tool result.
+
+```
+mctop tasks ~/.claude/projects/<project>/<session>.jsonl --server demo --target http://localhost:8080/mcp -o tasks.yaml
+mctop eval tasks.yaml --model openai:gpt-4.1-mini
+```
+
+`--server` is the name the server has in Claude Code. Tool names are recorded as Claude Code shows them, with characters other than letters, digits, `_` and `-` turned into `_`. Edit the file to tighten any task before you run it.
 
 ## Let an agent test its own server
 
