@@ -73,6 +73,7 @@ func Lint(s Server) Report {
 	toolScores := 0
 	for i, t := range s.Tools {
 		found := toolFindings(t, sizes[i])
+		found = append(found, securityFindings(t)...)
 		found = append(found, sameAsEarlier(s.Tools[:i], t)...)
 		r.Findings = append(r.Findings, found...)
 		toolScores += max(0, 100-penalty(found))
@@ -152,18 +153,9 @@ func toolFindings(t *sdk.Tool, n int) []Finding {
 }
 
 func undocumentedParams(schema any) []string {
-	m, ok := schema.(map[string]any)
-	if !ok {
-		b, err := json.Marshal(schema)
-		if err != nil || json.Unmarshal(b, &m) != nil {
-			return nil
-		}
-	}
-	props, _ := m["properties"].(map[string]any)
 	var missing []string
-	for name, p := range props {
-		prop, _ := p.(map[string]any)
-		if desc, _ := prop["description"].(string); strings.TrimSpace(desc) == "" {
+	for name, p := range properties(schema) {
+		if desc, _ := p["description"].(string); strings.TrimSpace(desc) == "" {
 			missing = append(missing, name)
 		}
 	}
