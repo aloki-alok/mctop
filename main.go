@@ -64,6 +64,8 @@ func run(args []string) int {
 		return cli.Tasks(args[1:])
 	case "guard":
 		return cli.Guard(args[1:])
+	case "gen":
+		return cli.Gen(version, args[1:])
 	default:
 		return cli.TUI(args)
 	}
@@ -104,6 +106,7 @@ Usage:
   mctop eval <tasks.yaml>     run real agents on tasks, report pass rate (--model openai:NAME)
   mctop tasks <session.jsonl> turn a Claude Code session into eval tasks (--server NAME --target T)
   mctop guard <target>        proxy a server with a spend budget, dry runs and once-only writes (--config F)
+  mctop gen <openapi.yaml>    serve an OpenAPI spec as an MCP server (--shape endpoint|task)
   mctop mcp                   serve mctop's checks as MCP tools over stdio, for agents
   mctop login <url>           log in to an OAuth-protected server
   mctop logout <url>          forget a server's cached token
