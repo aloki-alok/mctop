@@ -1,0 +1,220 @@
+package lint
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+const LatestProtocol = "2025-11-25"
+
+const (
+	heavyToolTokens     = 1000
+	heavyListTokens     = 10000
+	minDescriptionWords = 5
+	overlapThreshold    = 0.7
+	minOverlapWords     = 4
+)
+
+type Severity int
+
+const (
+	Low Severity = iota
+	Medium
+	High
+)
+
+func (s Severity) String() string {
+	return [...]string{"low", "medium", "high"}[s]
+}
+
+func (s Severity) Weight() int {
+	return [...]int{3, 10, 25}[s]
+}
+
+func (s Severity) MarshalJSON() ([]byte, error) {
+	return json.Marshal(s.String())
+}
+
+type Finding struct {
+	Rule     string   `json:"rule"`
+	Severity Severity `json:"severity"`
+	Tool     string   `json:"tool,omitempty"`
+	Message  string   `json:"message"`
+	Fix      string   `json:"fix"`
+}
+
+type Server struct {
+	ProtocolVersion string
+	Tools           []*sdk.Tool
+}
+
+type Report struct {
+	Score      int            `json:"score"`
+	Tokens     int            `json:"tokens"`
+	ToolTokens map[string]int `json:"tool_tokens"`
+	Findings   []Finding      `json:"findings"`
+}
+
+func Lint(s Server) Report {
+	r := Report{ToolTokens: make(map[string]int, len(s.Tools)), Findings: []Finding{}}
+	for _, t := range s.Tools {
+		n := tokens(t)
+		r.ToolTokens[t.Name] = n
+		r.Tokens += n
+	}
+	r.Findings = append(r.Findings, serverFindings(s, r.Tokens)...)
+	serverPenalty := penalty(r.Findings)
+
+	toolScores := 0
+	for i, t := range s.Tools {
+		found := toolFindings(t, r.ToolTokens[t.Name])
+		found = append(found, sameAsEarlier(s.Tools[:i], t)...)
+		r.Findings = append(r.Findings, found...)
+		toolScores += max(0, 100-penalty(found))
+	}
+	if len(s.Tools) > 0 {
+		r.Score = max(0, toolScores/len(s.Tools)-serverPenalty)
+	}
+	return r
+}
+
+func penalty(fs []Finding) int {
+	sum := 0
+	for _, f := range fs {
+		sum += f.Severity.Weight()
+	}
+	return sum
+}
+
+func tokens(t *sdk.Tool) int {
+	b, err := json.Marshal(t)
+	if err != nil {
+		return 0
+	}
+	return (len(b) + 3) / 4
+}
+
+func serverFindings(s Server, total int) []Finding {
+	var fs []Finding
+	if len(s.Tools) == 0 {
+		fs = append(fs, Finding{Rule: "no-tools", Severity: High,
+			Message: "the server lists no tools",
+			Fix:     "register tools, or check that the server started with its toolsets enabled"})
+	}
+	if s.ProtocolVersion != "" && s.ProtocolVersion < LatestProtocol {
+		fs = append(fs, Finding{Rule: "old-protocol", Severity: Low,
+			Message: fmt.Sprintf("the server speaks MCP %s, the current spec is %s", s.ProtocolVersion, LatestProtocol),
+			Fix:     "upgrade the server's MCP SDK to get structured output, elicitation and the newer auth flow"})
+	}
+	if total > heavyListTokens {
+		fs = append(fs, Finding{Rule: "heavy-tool-list", Severity: Medium,
+			Message: fmt.Sprintf("the tool list costs about %d tokens on every agent turn", total),
+			Fix:     "split tools into toolsets an agent enables on demand, and trim long descriptions"})
+	}
+	return fs
+}
+
+func toolFindings(t *sdk.Tool, n int) []Finding {
+	var fs []Finding
+	add := func(rule string, sev Severity, msg, fix string) {
+		fs = append(fs, Finding{Rule: rule, Severity: sev, Tool: t.Name, Message: msg, Fix: fix})
+	}
+	switch words := len(strings.Fields(t.Description)); {
+	case words == 0:
+		add("empty-description", High, "no description, so an agent guesses what the tool does",
+			"say what the tool does, when to use it, and what it returns")
+	case words < minDescriptionWords:
+		add("short-description", Medium, fmt.Sprintf("the description is %d words", words),
+			"say what the tool does, when to use it, and what it returns")
+	}
+	if params := undocumentedParams(t.InputSchema); len(params) > 0 {
+		add("undocumented-params", Low, "parameters without a description: "+strings.Join(params, ", "),
+			"describe each parameter, with its format and an example value")
+	}
+	if t.OutputSchema == nil {
+		add("no-output-schema", Low, "no outputSchema, so an agent parses free text",
+			"declare an outputSchema and return structuredContent")
+	}
+	if t.Annotations == nil {
+		add("no-annotations", Low, "no annotations, so a client cannot tell reads from writes",
+			"set readOnlyHint, destructiveHint and idempotentHint")
+	}
+	if n > heavyToolTokens {
+		add("heavy-tool", Medium, fmt.Sprintf("this tool costs about %d tokens on every agent turn", n),
+			"shorten the description and move examples into the parameter descriptions")
+	}
+	return fs
+}
+
+func undocumentedParams(schema any) []string {
+	m, ok := schema.(map[string]any)
+	if !ok {
+		b, err := json.Marshal(schema)
+		if err != nil || json.Unmarshal(b, &m) != nil {
+			return nil
+		}
+	}
+	props, _ := m["properties"].(map[string]any)
+	var missing []string
+	for name, p := range props {
+		prop, _ := p.(map[string]any)
+		if desc, _ := prop["description"].(string); strings.TrimSpace(desc) == "" {
+			missing = append(missing, name)
+		}
+	}
+	slices.Sort(missing)
+	return missing
+}
+
+func sameAsEarlier(earlier []*sdk.Tool, t *sdk.Tool) []Finding {
+	desc := strings.TrimSpace(t.Description)
+	if desc == "" {
+		return nil
+	}
+	words := wordSet(desc)
+	for _, e := range earlier {
+		if strings.TrimSpace(e.Description) == desc {
+			return []Finding{{Rule: "duplicate-description", Severity: Medium, Tool: t.Name,
+				Message: fmt.Sprintf("same description as %s, so an agent cannot choose between them", e.Name),
+				Fix:     "say how this tool differs, or merge the two"}}
+		}
+	}
+	for _, e := range earlier {
+		if similarity(words, wordSet(e.Description)) >= overlapThreshold {
+			return []Finding{{Rule: "overlapping-tools", Severity: Low, Tool: t.Name,
+				Message: fmt.Sprintf("the description is close to %s", e.Name),
+				Fix:     "say when to pick this tool over the other, or merge them"}}
+		}
+	}
+	return nil
+}
+
+func wordSet(s string) map[string]bool {
+	set := map[string]bool{}
+	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		if len(w) >= 3 {
+			set[w] = true
+		}
+	}
+	return set
+}
+
+func similarity(a, b map[string]bool) float64 {
+	if len(a) < minOverlapWords || len(b) < minOverlapWords {
+		return 0
+	}
+	shared := 0
+	for w := range a {
+		if b[w] {
+			shared++
+		}
+	}
+	return float64(shared) / float64(len(a)+len(b)-shared)
+}
