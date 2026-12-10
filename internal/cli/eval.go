@@ -16,7 +16,7 @@ import (
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
-const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--chaos FAULTS] [--transcripts DIR] [--report json]\n       [--save-baseline FILE] [--baseline FILE [--max-drop PCT] [--max-cost-rise PCT]]"
+const evalUsage = "usage: mctop eval <tasks.yaml> --model provider:name [--model ...] [--runs N] [--chaos FAULTS] [--transcripts DIR] [--report json] [--badge FILE]\n       [--save-baseline FILE] [--baseline FILE [--max-drop PCT] [--max-cost-rise PCT]]"
 
 const (
 	defaultTranscriptDir = ".mctop/eval"
@@ -32,6 +32,7 @@ type evalArgs struct {
 	transcripts  string
 	baseline     string
 	saveBaseline string
+	badge        string
 	limits       eval.Limits
 	chaos        []eval.Fault
 }
@@ -41,7 +42,7 @@ func parseEvalArgs(args []string) (evalArgs, error) {
 	for i := 0; i < len(args); i++ {
 		flag := args[i]
 		switch flag {
-		case "--model", "-m", "--runs", "--chaos", "--report", "--transcripts", "--baseline", "--save-baseline", "--max-drop", "--max-cost-rise":
+		case "--model", "-m", "--runs", "--chaos", "--report", "--transcripts", "--baseline", "--save-baseline", "--badge", "--max-drop", "--max-cost-rise":
 			if i+1 >= len(args) {
 				return a, fmt.Errorf("%s needs a value", flag)
 			}
@@ -68,6 +69,8 @@ func parseEvalArgs(args []string) (evalArgs, error) {
 				a.baseline = val
 			case "--save-baseline":
 				a.saveBaseline = val
+			case "--badge":
+				a.badge = val
 			case "--max-drop", "--max-cost-rise":
 				pct, err := strconv.ParseFloat(val, 64)
 				if err != nil || pct < 0 {
@@ -147,6 +150,13 @@ func Eval(args []string) int {
 	}
 
 	rep := eval.Summarize(runs, suite.Prices)
+	if a.badge != "" {
+		if err := os.WriteFile(a.badge, []byte(eval.Badge(runs)), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "mctop:", err)
+			return 1
+		}
+		fmt.Fprintf(os.Stderr, "badge written to %s; add it to your README with ![agent-ready](%s)\n", a.badge, a.badge)
+	}
 	if a.saveBaseline != "" {
 		if err := eval.SaveBaseline(a.saveBaseline, rep.Stats); err != nil {
 			fmt.Fprintln(os.Stderr, "mctop:", err)

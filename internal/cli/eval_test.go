@@ -67,3 +67,10 @@ func TestEvaluateRunsEachFaultAsItsOwnCondition(t *testing.T) {
 		t.Fatalf("stats = %+v, want none, timeout and partial with 2 runs each", stats)
 	}
 }
+
+func TestParseEvalArgsBadge(t *testing.T) {
+	a, err := parseEvalArgs([]string{"tasks.yaml", "--model", "openai:x", "--badge", "badge.svg"})
+	if err != nil || a.badge != "badge.svg" {
+		t.Fatalf("badge = %q, %v", a.badge, err)
+	}
+}
