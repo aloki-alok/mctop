@@ -67,3 +67,18 @@ func TestTasksFromClaudeSessionBadLine(t *testing.T) {
 		t.Fatal("a broken line should be an error that names the line")
 	}
 }
+
+func TestAnswerSnippetFromStructuredResult(t *testing.T) {
+	session := `{"type":"user","message":{"role":"user","content":"Add 19 and 23."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"mcp__demo__add","input":{"a":19,"b":23}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"{\"sum\":42,\"unit\":\"\",\"ok\":true}"}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"The add tool returned 42."}]}}
+`
+	tasks, err := TasksFromClaudeSession(strings.NewReader(session), "demo")
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("tasks %v, err %v", tasks, err)
+	}
+	if got := tasks[0].Expect.AnswerContains; got != "42" {
+		t.Fatalf("answer_contains = %q, want the JSON value the answer repeated", got)
+	}
+}

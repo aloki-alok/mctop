@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -13,6 +14,7 @@ import (
 const (
 	maxSessionLine     = 64 << 20
 	maxAnswerSnippet   = 40
+	minAnswerSnippet   = 2
 	taskNameWords      = 4
 	claudeMCPToolStart = "mcp__"
 )
@@ -136,10 +138,47 @@ func resultText(raw json.RawMessage) string {
 
 func (t *sessionTurn) task(index int) Task {
 	task := Task{Name: fmt.Sprintf("%s-%d", slug(t.prompt), index), Prompt: t.prompt, Expect: Expect{Tools: t.tools}}
-	if r := t.lastResult; r != "" && len(r) <= maxAnswerSnippet && !strings.Contains(r, "\n") && strings.Contains(t.answer, r) {
-		task.Expect.AnswerContains = r
+	for _, c := range snippets(t.lastResult) {
+		if strings.Contains(t.answer, c) {
+			task.Expect.AnswerContains = c
+			break
+		}
 	}
 	return task
+}
+
+func snippets(result string) []string {
+	var out []string
+	if result != "" && len(result) <= maxAnswerSnippet && !strings.Contains(result, "\n") {
+		out = append(out, result)
+	}
+	var v any
+	if json.Unmarshal([]byte(result), &v) == nil {
+		out = append(out, scalars(v)...)
+	}
+	return out
+}
+
+func scalars(v any) []string {
+	switch x := v.(type) {
+	case map[string]any:
+		var out []string
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			out = append(out, scalars(x[k])...)
+		}
+		return out
+	case []any:
+		var out []string
+		for _, e := range x {
+			out = append(out, scalars(e)...)
+		}
+		return out
+	case string, float64:
+		if s := fmt.Sprint(x); len(s) >= minAnswerSnippet && len(s) <= maxAnswerSnippet {
+			return []string{s}
+		}
+	}
+	return nil
 }
 
 func slug(s string) string {
