@@ -328,6 +328,44 @@ mctop eval tasks.yaml --model openai:gpt-4.1-mini
 
 `--server` is the name the server has in Claude Code. Tool names are recorded as Claude Code shows them, with characters other than letters, digits, `_` and `-` turned into `_`. Edit the file to tighten any task before you run it.
 
+## Serve an OpenAPI spec to agents
+
+`mctop gen` turns an OpenAPI 3.x or Swagger 2.0 spec (a file or a URL) into an
+MCP server, with no code to write. Each call goes to the real API.
+
+```
+claude mcp add petstore -- mctop gen ./openapi.yaml -H "Authorization: Bearer $TOKEN"
+```
+
+The server can take one of two shapes:
+
+| Shape | Tools | Best for |
+|---|---|---|
+| `--shape endpoint` (default) | one per operation | agents that pick precise tools |
+| `--shape task` | one per resource, with an `action` and its `arguments` | large APIs, where fewer tools fit the agent's context |
+
+Which shape works better depends on the API and the model, so measure it.
+Point one tasks file at each shape:
+
+```yaml
+server:
+  command: "mctop gen ./openapi.yaml --shape task"
+```
+
+On the bundled [petstore](./examples/petstore) with Qwen2.5 0.5B, 3 tasks and
+4 runs each:
+
+| Shape | Tools | Passed | Input tokens per run |
+|---|---|---|---|
+| endpoint | 3 | 6/12 | 763-847 |
+| task | 1 | 6/12 | 628-657 |
+
+The pass rates match, so the shape doesn't change success here. The task shape
+uses fewer tokens. Rerun this on your own API and model before you pick one.
+
+Other flags: `--base URL` overrides the spec's server, `--read-only` serves
+only GET and HEAD, `--include` and `--tag` pick operations, `--timeout` caps
+each upstream call, and `--http ADDR` serves over HTTP instead of stdio.
 ## Put a guard in front of a server
 
 `mctop guard` sits between agents and a server. A person sets the limits once:
