@@ -328,6 +328,41 @@ mctop eval tasks.yaml --model openai:gpt-4.1-mini
 
 `--server` is the name the server has in Claude Code. Tool names are recorded as Claude Code shows them, with characters other than letters, digits, `_` and `-` turned into `_`. Edit the file to tighten any task before you run it.
 
+## Fix tool descriptions that mislead agents
+
+`mctop eval` shows where agents fail. `mctop fix` proposes new tool names and
+descriptions from those failures, reruns the same tasks with them, and keeps the
+change only when the pass rate rises beyond the run-to-run spread.
+
+```sh
+mctop fix tasks.yaml --model openai:gpt-4.1-mini
+mctop fix tasks.yaml --model openai:gpt-4.1-mini --proposer anthropic:claude-sonnet-5-5 --out patch.json
+mctop fix tasks.yaml --model openai:gpt-4.1-mini --patch my-patch.json
+```
+
+`--proposer` picks the model that writes the patch (default: the `--model`).
+`--patch` skips the proposer and measures a patch you wrote. A patch looks like
+this, and lists only the tools it changes:
+
+```json
+{"tools": {"lookup": {"name": "usd_to_eur", "description": "Convert US dollars to euros.", "params": {"amount_usd": "amount in US dollars"}}}}
+```
+
+[`examples/misleading`](./examples/misleading) is a server with two tools whose
+descriptions swap their jobs. With Qwen2.5 0.5B as the agent:
+
+```
+before  0/8    0%  95% range 0-32%
+after   8/8  100%  95% range 68-100%
+
+accepted: the after range is wholly above the before range.
+```
+
+A vague patch ("Look up a value.") stayed at 0/8 and was rejected. A rejected
+patch exits 1 and writes no `--out` file. `fix` never changes the server: apply
+an accepted patch to your server's code. Tasks with `expect.check` are refused,
+because `fix` reuses one connection and cannot start each run clean.
+
 ## Serve an OpenAPI spec to agents
 
 `mctop gen` turns an OpenAPI 3.x or Swagger 2.0 spec (a file or a URL) into an
