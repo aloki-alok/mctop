@@ -184,7 +184,10 @@ It checks for:
 - tools that cost over 1,000 tokens,
 - duplicate names, and duplicate or overlapping descriptions,
 - a tool list over 10,000 tokens,
-- an old protocol version.
+- an old protocol version,
+- injection phrases, data-exfiltration instructions and hidden Unicode in a tool's text, its title or its parameter descriptions,
+- tokens and keys leaked in a tool definition, and parameters that take a credential,
+- free-form command, code and URL parameters with no enum or pattern.
 
 Token counts are estimates. `--min-score N` exits 1 below N, so lint can gate CI. `--report json` prints the report as JSON.
 
