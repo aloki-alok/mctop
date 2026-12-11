@@ -81,3 +81,66 @@ func TestHasLoggingReadsTheServerCapability(t *testing.T) {
 		ts.Close()
 	}
 }
+
+func liveServer(t *testing.T) (*sdk.Server, string) {
+	t.Helper()
+	srv := sdk.NewServer(&sdk.Implementation{Name: "live", Version: "1"}, &sdk.ServerOptions{
+		SupportedProtocolVersions: []string{"2026-07-28"},
+		Capabilities:              &sdk.ServerCapabilities{Resources: &sdk.ResourceCapabilities{Subscribe: true, ListChanged: true}, Tools: &sdk.ToolCapabilities{ListChanged: true}},
+		SubscribeHandler:          func(context.Context, *sdk.SubscribeRequest) error { return nil },
+		UnsubscribeHandler:        func(context.Context, *sdk.UnsubscribeRequest) error { return nil },
+	})
+	srv.AddResource(&sdk.Resource{URI: "note://today", Name: "today"}, func(context.Context, *sdk.ReadResourceRequest) (*sdk.ReadResourceResult, error) {
+		return &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{{URI: "note://today", Text: "hi"}}}, nil
+	})
+	ts := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, &sdk.StreamableHTTPOptions{Stateless: true}))
+	t.Cleanup(ts.Close)
+	return srv, ts.URL
+}
+
+func TestSubscribeFailsAtOnceOnAnUnknownResourceIn2026(t *testing.T) {
+	_, url := liveServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c, err := Connect(ctx, url, Options{Notify: func(string, any) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if c.ProtocolVersion() != "2026-07-28" {
+		t.Fatalf("negotiated %s", c.ProtocolVersion())
+	}
+	start := time.Now()
+	if err := c.Subscribe(ctx, "note://missing"); err == nil || time.Since(start) > 3*time.Second {
+		t.Fatalf("Subscribe to a missing resource: err %v after %s, want an error at once", err, time.Since(start))
+	}
+	if err := c.Subscribe(ctx, "note://today"); err != nil {
+		t.Fatalf("Subscribe to a real resource: %v", err)
+	}
+}
+
+func TestAToolListChangeReachesTheClientIn2026(t *testing.T) {
+	srv, url := liveServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	changed := make(chan string, 4)
+	c, err := Connect(ctx, url, Options{Notify: func(method string, _ any) { changed <- method }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	time.Sleep(200 * time.Millisecond)
+	sdk.AddTool(srv, &sdk.Tool{Name: "late", Description: "added after connect"}, func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, any, error) {
+		return &sdk.CallToolResult{}, nil, nil
+	})
+	for {
+		select {
+		case m := <-changed:
+			if m == "notifications/tools/list_changed" {
+				return
+			}
+		case <-ctx.Done():
+			t.Fatal("no notifications/tools/list_changed reached the client")
+		}
+	}
+}
