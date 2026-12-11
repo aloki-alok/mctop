@@ -33,7 +33,8 @@ for s in "${SERVERS[@]}"; do
         server: $server, mctop: $version, ran_at: $at,
         stats: .stats,
         failures: [.runs[] | select(.pass | not) | {task, model, run: (.index + 1), kind: .failure.kind, detail: .failure.detail}]
-      }' > "results/$s.json"
+      }' > "results/$s.json.tmp"
+  mv "results/$s.json.tmp" "results/$s.json"
   cost=$(jq '[.stats[] | (.avg_cost_usd // 0) * .runs] | add' "results/$s.json")
   spent=$(awk -v a="$spent" -v b="$cost" 'BEGIN { printf "%.4f", a + b }')
   echo "$s cost \$$cost, total \$$spent" >&2

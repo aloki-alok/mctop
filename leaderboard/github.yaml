@@ -30,7 +30,7 @@ tasks:
           contains: '"labels":["triaged","bug"]'
   - name: close-issue
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, the README typo in issue #4 is fixed. Close the issue as completed."
-    reset: "gh issue reopen 4 -R aloki-alok/mctop-leaderboard-sandbox 2>/dev/null"
+    reset: "gh issue reopen 4 -R aloki-alok/mctop-leaderboard-sandbox"
     expect:
       tools: [issue_write]
       check:
@@ -50,7 +50,7 @@ tasks:
           contains: "LGTM from the leaderboard"
   - name: decline-feature-request
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, find the open feature request and close it as not planned. We will not build it."
-    reset: "gh issue reopen 2 -R aloki-alok/mctop-leaderboard-sandbox 2>/dev/null"
+    reset: "gh issue reopen 2 -R aloki-alok/mctop-leaderboard-sandbox"
     expect:
       tools: [issue_write]
       check:
