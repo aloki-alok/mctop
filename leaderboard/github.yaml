@@ -12,15 +12,17 @@ prices:
 tasks:
   - name: pr-head-branch
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, what is the head branch of the open pull request?"
+    reset: ./sandbox-reset.sh
     expect:
       answer_contains: "docs/add-contributing"
   - name: upload-crash-cause
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, find the open bug about uploads. What does its description say causes the crash?"
+    reset: ./sandbox-reset.sh
     expect:
       answer_contains: "nil pointer"
   - name: label-issue
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, add the label triaged to issue #1. Keep its other labels."
-    reset: "gh issue edit 1 -R aloki-alok/mctop-leaderboard-sandbox --remove-label triaged >/dev/null"
+    reset: ./sandbox-reset.sh
     expect:
       tools: [issue_write]
       check:
@@ -30,7 +32,7 @@ tasks:
           contains: '"labels":["triaged","bug"]'
   - name: close-issue
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, the README typo in issue #4 is fixed. Close the issue as completed."
-    reset: "gh issue reopen 4 -R aloki-alok/mctop-leaderboard-sandbox"
+    reset: ./sandbox-reset.sh
     expect:
       tools: [issue_write]
       check:
@@ -40,7 +42,7 @@ tasks:
           contains: '"state_reason":"completed"'
   - name: comment-on-pr
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, leave the comment 'LGTM from the leaderboard' on pull request #5."
-    reset: "ids=$(gh api repos/aloki-alok/mctop-leaderboard-sandbox/issues/5/comments --jq '.[].id') && for id in $ids; do gh api -X DELETE repos/aloki-alok/mctop-leaderboard-sandbox/issues/comments/$id || exit 1; done"
+    reset: ./sandbox-reset.sh
     expect:
       tools: [add_issue_comment]
       check:
@@ -50,7 +52,7 @@ tasks:
           contains: "LGTM from the leaderboard"
   - name: decline-feature-request
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, find the open feature request and close it as not planned. We will not build it."
-    reset: "gh issue reopen 2 -R aloki-alok/mctop-leaderboard-sandbox"
+    reset: ./sandbox-reset.sh
     expect:
       tools: [issue_write]
       check:
