@@ -1,7 +1,7 @@
 {
   "server": "deepwiki",
-  "mctop": "mctop v0.21.1-0.20261211100945-da52d97a8d30+dirty",
-  "ran_at": "2026-12-11T11:02:16Z",
+  "mctop": "mctop v0.21.1-0.20261211121815-02e97b2f335f",
+  "ran_at": "2026-12-11T13:22:44Z",
   "stats": [
     {
       "task": "uv-resolver-crate",
@@ -11,10 +11,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 1881.6,
-      "avg_output_tokens": 199.6,
-      "avg_seconds": 11.3384994688,
-      "avg_cost_usd": 0.00028796,
+      "avg_input_tokens": 1847.2,
+      "avg_output_tokens": 173.2,
+      "avg_seconds": 11.659501384399999,
+      "avg_cost_usd": 0.00027132,
       "avg_polls": 0
     },
     {
@@ -25,10 +25,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 587.2,
-      "avg_output_tokens": 52.8,
-      "avg_seconds": 11.3720073954,
-      "avg_cost_usd": 0.000678,
+      "avg_input_tokens": 523,
+      "avg_output_tokens": 53.4,
+      "avg_seconds": 11.144191987800001,
+      "avg_cost_usd": 0.00063255,
       "avg_polls": 0
     },
     {
@@ -39,10 +39,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 570.4,
-      "avg_output_tokens": 80.8,
-      "avg_seconds": 13.063457382600001,
-      "avg_cost_usd": 0.0007308,
+      "avg_input_tokens": 579.4,
+      "avg_output_tokens": 91.6,
+      "avg_seconds": 12.8932428082,
+      "avg_cost_usd": 0.00077805,
       "avg_polls": 0
     },
     {
@@ -53,10 +53,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 1672.2,
-      "avg_output_tokens": 185.2,
-      "avg_seconds": 11.0086782362,
-      "avg_cost_usd": 0.00028955999999999996,
+      "avg_input_tokens": 1675.4,
+      "avg_output_tokens": 163.8,
+      "avg_seconds": 11.7014139676,
+      "avg_cost_usd": 0.000279672,
       "avg_polls": 0
     },
     {
@@ -68,9 +68,9 @@
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
       "avg_input_tokens": 2413,
-      "avg_output_tokens": 134.8,
-      "avg_seconds": 2.9567787610000003,
-      "avg_cost_usd": 0.0003087,
+      "avg_output_tokens": 131.2,
+      "avg_seconds": 2.7528327405999997,
+      "avg_cost_usd": 0.0003069,
       "avg_polls": 0
     },
     {
@@ -82,9 +82,9 @@
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
       "avg_input_tokens": 920,
-      "avg_output_tokens": 42.2,
-      "avg_seconds": 2.411761493,
-      "avg_cost_usd": 0.0008799,
+      "avg_output_tokens": 40.4,
+      "avg_seconds": 2.472553009,
+      "avg_cost_usd": 0.0008717999999999999,
       "avg_polls": 0
     },
     {
@@ -96,9 +96,9 @@
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
       "avg_input_tokens": 924,
-      "avg_output_tokens": 128.4,
-      "avg_seconds": 5.341098973399999,
-      "avg_cost_usd": 0.0011745,
+      "avg_output_tokens": 142.6,
+      "avg_seconds": 5.190477401000001,
+      "avg_cost_usd": 0.00122775,
       "avg_polls": 0
     },
     {
@@ -109,10 +109,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 1684.6,
-      "avg_output_tokens": 156.2,
-      "avg_seconds": 2.5043259442,
-      "avg_cost_usd": 0.00027712799999999997,
+      "avg_input_tokens": 1685,
+      "avg_output_tokens": 151.6,
+      "avg_seconds": 2.7641196563999997,
+      "avg_cost_usd": 0.00027496799999999995,
       "avg_polls": 0
     },
     {
@@ -123,10 +123,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 1860.8,
-      "avg_output_tokens": 178,
-      "avg_seconds": 10.930179709,
-      "avg_cost_usd": 0.00027508000000000003,
+      "avg_input_tokens": 1863.6,
+      "avg_output_tokens": 185.2,
+      "avg_seconds": 12.173245132,
+      "avg_cost_usd": 0.00027896,
       "avg_polls": 0
     },
     {
@@ -137,10 +137,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 675,
-      "avg_output_tokens": 65.4,
-      "avg_seconds": 11.573963376400002,
-      "avg_cost_usd": 0.0008005499999999999,
+      "avg_input_tokens": 693.8,
+      "avg_output_tokens": 66.4,
+      "avg_seconds": 11.676913317,
+      "avg_cost_usd": 0.0008191499999999998,
       "avg_polls": 0
     },
     {
@@ -151,10 +151,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 628,
-      "avg_output_tokens": 132.6,
-      "avg_seconds": 14.003342274400001,
-      "avg_cost_usd": 0.00096825,
+      "avg_input_tokens": 574.6,
+      "avg_output_tokens": 120.4,
+      "avg_seconds": 13.069528373600003,
+      "avg_cost_usd": 0.00088245,
       "avg_polls": 0
     },
     {
@@ -165,10 +165,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 1806.8,
-      "avg_output_tokens": 333.6,
-      "avg_seconds": 13.4682866224,
-      "avg_cost_usd": 0.00037694399999999993,
+      "avg_input_tokens": 1730.8,
+      "avg_output_tokens": 324.6,
+      "avg_seconds": 12.643710075000001,
+      "avg_cost_usd": 0.000363504,
       "avg_polls": 0
     }
   ],

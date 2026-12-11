@@ -10,7 +10,7 @@ export GITHUB_TOKEN
 
 MCTOP="${MCTOP:-mctop}"
 BUDGET_USD="${BUDGET_USD:-25}"
-SERVERS=(${SERVERS:-github deepwiki context7 mslearn})
+SERVERS=(${SERVERS:-github deepwiki mslearn})
 MODELS=(
   openai:anthropic/claude-haiku-5.5
   openai:openai/gpt-5.4-mini

@@ -1,7 +1,7 @@
 {
   "server": "mslearn",
-  "mctop": "mctop v0.21.1-0.20261211100945-da52d97a8d30+dirty",
-  "ran_at": "2026-12-11T11:21:39Z",
+  "mctop": "mctop v0.21.1-0.20261211121815-02e97b2f335f",
+  "ran_at": "2026-12-11T13:39:47Z",
   "stats": [
     {
       "task": "resource-groups-limit",
@@ -11,10 +11,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 11899.6,
-      "avg_output_tokens": 320.2,
-      "avg_seconds": 3.7902673862,
-      "avg_cost_usd": 0.00135006,
+      "avg_input_tokens": 11542.8,
+      "avg_output_tokens": 325.2,
+      "avg_seconds": 4.3367632616,
+      "avg_cost_usd": 0.0013168799999999999,
       "avg_polls": 0
     },
     {
@@ -25,10 +25,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 6478.4,
-      "avg_output_tokens": 35.8,
-      "avg_seconds": 3.0860687058,
-      "avg_cost_usd": 0.0050199,
+      "avg_input_tokens": 6595.2,
+      "avg_output_tokens": 34.8,
+      "avg_seconds": 2.7255893982000003,
+      "avg_cost_usd": 0.005103,
       "avg_polls": 0
     },
     {
@@ -39,10 +39,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 7046.6,
-      "avg_output_tokens": 81.2,
-      "avg_seconds": 7.1973929728,
-      "avg_cost_usd": 0.005589450000000001,
+      "avg_input_tokens": 7241.2,
+      "avg_output_tokens": 76.4,
+      "avg_seconds": 5.5312865302,
+      "avg_cost_usd": 0.005717399999999999,
       "avg_polls": 0
     },
     {
@@ -53,10 +53,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 13374.6,
-      "avg_output_tokens": 193.8,
-      "avg_seconds": 4.8283612408000005,
-      "avg_cost_usd": 0.0016979760000000001,
+      "avg_input_tokens": 13241.6,
+      "avg_output_tokens": 178.8,
+      "avg_seconds": 4.2289600478,
+      "avg_cost_usd": 0.001674816,
       "avg_polls": 0
     },
     {
@@ -67,10 +67,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 10322.2,
-      "avg_output_tokens": 450,
-      "avg_seconds": 4.5326519056,
-      "avg_cost_usd": 0.00125722,
+      "avg_input_tokens": 10202.8,
+      "avg_output_tokens": 481.8,
+      "avg_seconds": 4.932248736,
+      "avg_cost_usd": 0.00126118,
       "avg_polls": 0
     },
     {
@@ -81,10 +81,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 5631.8,
-      "avg_output_tokens": 77.6,
-      "avg_seconds": 2.9310481748,
-      "avg_cost_usd": 0.00457305,
+      "avg_input_tokens": 5725.8,
+      "avg_output_tokens": 71.8,
+      "avg_seconds": 3.0774532456,
+      "avg_cost_usd": 0.00461745,
       "avg_polls": 0
     },
     {
@@ -95,10 +95,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 6621.4,
-      "avg_output_tokens": 143.8,
-      "avg_seconds": 6.761051462799999,
-      "avg_cost_usd": 0.005505299999999999,
+      "avg_input_tokens": 6624,
+      "avg_output_tokens": 125.6,
+      "avg_seconds": 5.7421564166,
+      "avg_cost_usd": 0.005439,
       "avg_polls": 0
     },
     {
@@ -109,10 +109,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 12641.8,
-      "avg_output_tokens": 732.8,
-      "avg_seconds": 6.237927452599999,
-      "avg_cost_usd": 0.0018687599999999997,
+      "avg_input_tokens": 7235.6,
+      "avg_output_tokens": 529,
+      "avg_seconds": 4.954902458200001,
+      "avg_cost_usd": 0.001122192,
       "avg_polls": 0
     },
     {
@@ -123,24 +123,24 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 7829.8,
-      "avg_output_tokens": 939.4,
-      "avg_seconds": 6.0792221654,
-      "avg_cost_usd": 0.0012526800000000002,
+      "avg_input_tokens": 7721.2,
+      "avg_output_tokens": 878.8,
+      "avg_seconds": 5.7354076348000005,
+      "avg_cost_usd": 0.00121152,
       "avg_polls": 0
     },
     {
       "task": "python-blob-upload",
       "model": "openai:openai/gpt-5.4-mini",
       "runs": 5,
-      "passes": 1,
-      "pass_rate": 0.2,
-      "pass_rate_low": 0.03622410822563066,
-      "pass_rate_high": 0.6244653729700049,
-      "avg_input_tokens": 8283.4,
-      "avg_output_tokens": 193.2,
-      "avg_seconds": 4.1114495585999995,
-      "avg_cost_usd": 0.007081949999999999,
+      "passes": 2,
+      "pass_rate": 0.4,
+      "pass_rate_low": 0.11762077314099711,
+      "pass_rate_high": 0.7692757205908813,
+      "avg_input_tokens": 6351,
+      "avg_output_tokens": 162.4,
+      "avg_seconds": 3.4203297584,
+      "avg_cost_usd": 0.00549405,
       "avg_polls": 0
     },
     {
@@ -151,10 +151,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 4793.8,
-      "avg_output_tokens": 458.4,
-      "avg_seconds": 12.3096556436,
-      "avg_cost_usd": 0.005314350000000001,
+      "avg_input_tokens": 5151.4,
+      "avg_output_tokens": 481.2,
+      "avg_seconds": 8.071521229800002,
+      "avg_cost_usd": 0.005668049999999999,
       "avg_polls": 0
     },
     {
@@ -165,10 +165,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 31493,
-      "avg_output_tokens": 1062.8,
-      "avg_seconds": 8.3133770888,
-      "avg_cost_usd": 0.004289304,
+      "avg_input_tokens": 23456,
+      "avg_output_tokens": 1265.2,
+      "avg_seconds": 8.6835571002,
+      "avg_cost_usd": 0.0034220159999999995,
       "avg_polls": 0
     }
   ],
@@ -176,7 +176,7 @@
     {
       "task": "python-blob-upload",
       "model": "openai:openai/gpt-5.4-mini",
-      "run": 2,
+      "run": 1,
       "kind": "wrong tool",
       "detail": "called microsoft_docs_search instead of microsoft_code_sample_search"
     },
@@ -184,13 +184,6 @@
       "task": "python-blob-upload",
       "model": "openai:openai/gpt-5.4-mini",
       "run": 3,
-      "kind": "wrong tool",
-      "detail": "called microsoft_docs_search instead of microsoft_code_sample_search"
-    },
-    {
-      "task": "python-blob-upload",
-      "model": "openai:openai/gpt-5.4-mini",
-      "run": 4,
       "kind": "wrong tool",
       "detail": "called microsoft_docs_search instead of microsoft_code_sample_search"
     },

@@ -1,7 +1,7 @@
 {
   "server": "github",
-  "mctop": "mctop v0.21.1-0.20261211100945-da52d97a8d30+dirty",
-  "ran_at": "2026-12-11T10:21:31Z",
+  "mctop": "mctop v0.21.1-0.20261211121815-02e97b2f335f",
+  "ran_at": "2026-12-11T12:18:30Z",
   "stats": [
     {
       "task": "pr-head-branch",
@@ -13,7 +13,7 @@
       "pass_rate_high": 1,
       "avg_input_tokens": 23069,
       "avg_output_tokens": 207,
-      "avg_seconds": 11.243925756800001,
+      "avg_seconds": 25.0310346196,
       "avg_cost_usd": 0.0024104,
       "avg_polls": 0
     },
@@ -25,10 +25,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 10863.4,
+      "avg_input_tokens": 10848.6,
       "avg_output_tokens": 82.6,
-      "avg_seconds": 11.245529146600001,
-      "avg_cost_usd": 0.00851925,
+      "avg_seconds": 21.0592967718,
+      "avg_cost_usd": 0.00850815,
       "avg_polls": 0
     },
     {
@@ -40,9 +40,9 @@
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
       "avg_input_tokens": 10489,
-      "avg_output_tokens": 166.2,
-      "avg_seconds": 16.708770645599998,
-      "avg_cost_usd": 0.00849,
+      "avg_output_tokens": 155,
+      "avg_seconds": 25.867935783,
+      "avg_cost_usd": 0.008448,
       "avg_polls": 0
     },
     {
@@ -53,10 +53,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 16411,
-      "avg_output_tokens": 184.8,
-      "avg_seconds": 16.127283808999998,
-      "avg_cost_usd": 0.002058024,
+      "avg_input_tokens": 16403.2,
+      "avg_output_tokens": 190,
+      "avg_seconds": 24.3345795042,
+      "avg_cost_usd": 0.0020595839999999997,
       "avg_polls": 0
     },
     {
@@ -67,10 +67,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 23163.6,
-      "avg_output_tokens": 328.8,
-      "avg_seconds": 13.524106300400002,
-      "avg_cost_usd": 0.0024807600000000003,
+      "avg_input_tokens": 23056.8,
+      "avg_output_tokens": 323.8,
+      "avg_seconds": 22.6488610952,
+      "avg_cost_usd": 0.00246758,
       "avg_polls": 0
     },
     {
@@ -81,10 +81,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 10941,
-      "avg_output_tokens": 178.4,
-      "avg_seconds": 12.932022782199999,
-      "avg_cost_usd": 0.009008549999999999,
+      "avg_input_tokens": 11017.2,
+      "avg_output_tokens": 188.6,
+      "avg_seconds": 30.502092034600004,
+      "avg_cost_usd": 0.009111600000000003,
       "avg_polls": 0
     },
     {
@@ -95,10 +95,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 10429.8,
-      "avg_output_tokens": 178.4,
-      "avg_seconds": 13.380088876000002,
-      "avg_cost_usd": 0.008491349999999998,
+      "avg_input_tokens": 11728,
+      "avg_output_tokens": 310,
+      "avg_seconds": 32.0188185598,
+      "avg_cost_usd": 0.0099585,
       "avg_polls": 0
     },
     {
@@ -109,10 +109,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 23062.2,
-      "avg_output_tokens": 306.8,
-      "avg_seconds": 20.1683897868,
-      "avg_cost_usd": 0.002914728,
+      "avg_input_tokens": 16682.4,
+      "avg_output_tokens": 300.8,
+      "avg_seconds": 29.738280326199998,
+      "avg_cost_usd": 0.002146272,
       "avg_polls": 0
     },
     {
@@ -123,10 +123,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 35119.8,
-      "avg_output_tokens": 620.4,
-      "avg_seconds": 26.153102914599998,
-      "avg_cost_usd": 0.00382218,
+      "avg_input_tokens": 34842,
+      "avg_output_tokens": 468.2,
+      "avg_seconds": 36.8254045096,
+      "avg_cost_usd": 0.0037183000000000003,
       "avg_polls": 0
     },
     {
@@ -138,9 +138,9 @@
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
       "avg_input_tokens": 16411,
-      "avg_output_tokens": 164.6,
-      "avg_seconds": 21.1670278478,
-      "avg_cost_usd": 0.01304895,
+      "avg_output_tokens": 167.4,
+      "avg_seconds": 36.2810839736,
+      "avg_cost_usd": 0.01306155,
       "avg_polls": 0
     },
     {
@@ -151,10 +151,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 19058.2,
-      "avg_output_tokens": 301.8,
-      "avg_seconds": 29.518520918800004,
-      "avg_cost_usd": 0.015425400000000002,
+      "avg_input_tokens": 21015.4,
+      "avg_output_tokens": 316.6,
+      "avg_seconds": 45.8369039198,
+      "avg_cost_usd": 0.016948800000000003,
       "avg_polls": 0
     },
     {
@@ -165,10 +165,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 36841,
-      "avg_output_tokens": 536.2,
-      "avg_seconds": 30.0239028002,
-      "avg_cost_usd": 0.004678296,
+      "avg_input_tokens": 38795.6,
+      "avg_output_tokens": 640.2,
+      "avg_seconds": 27.826306016799997,
+      "avg_cost_usd": 0.004962768,
       "avg_polls": 0
     },
     {
@@ -180,9 +180,9 @@
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
       "avg_input_tokens": 23037,
-      "avg_output_tokens": 265.4,
-      "avg_seconds": 18.946028360999996,
-      "avg_cost_usd": 0.0024364,
+      "avg_output_tokens": 248.6,
+      "avg_seconds": 31.4088380614,
+      "avg_cost_usd": 0.0024280000000000005,
       "avg_polls": 0
     },
     {
@@ -193,10 +193,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 12003.8,
-      "avg_output_tokens": 93,
-      "avg_seconds": 18.071883469,
-      "avg_cost_usd": 0.009421349999999998,
+      "avg_input_tokens": 10736,
+      "avg_output_tokens": 80,
+      "avg_seconds": 28.465162687799996,
+      "avg_cost_usd": 0.008412,
       "avg_polls": 0
     },
     {
@@ -208,23 +208,23 @@
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
       "avg_input_tokens": 10220,
-      "avg_output_tokens": 222.6,
-      "avg_seconds": 22.921729211,
-      "avg_cost_usd": 0.00849975,
+      "avg_output_tokens": 217.2,
+      "avg_seconds": 33.5704178934,
+      "avg_cost_usd": 0.0084795,
       "avg_polls": 0
     },
     {
       "task": "close-issue",
       "model": "openai:deepseek/deepseek-v4.1-flash",
       "runs": 5,
-      "passes": 2,
-      "pass_rate": 0.4,
-      "pass_rate_low": 0.11762077314099711,
-      "pass_rate_high": 0.7692757205908813,
-      "avg_input_tokens": 49169.2,
-      "avg_output_tokens": 1916.6,
-      "avg_seconds": 32.313499678599996,
-      "avg_cost_usd": 0.006820271999999999,
+      "passes": 3,
+      "pass_rate": 0.6,
+      "pass_rate_low": 0.23072427940911855,
+      "pass_rate_high": 0.8823792268590028,
+      "avg_input_tokens": 53727.8,
+      "avg_output_tokens": 1616.8,
+      "avg_seconds": 44.3739077482,
+      "avg_cost_usd": 0.0072234000000000005,
       "avg_polls": 0
     },
     {
@@ -237,7 +237,7 @@
       "pass_rate_high": 1,
       "avg_input_tokens": 23008,
       "avg_output_tokens": 244.8,
-      "avg_seconds": 16.0720295814,
+      "avg_seconds": 25.797860543600002,
       "avg_cost_usd": 0.0024232000000000004,
       "avg_polls": 0
     },
@@ -249,10 +249,10 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 10742.2,
-      "avg_output_tokens": 62.2,
-      "avg_seconds": 14.3470266098,
-      "avg_cost_usd": 0.008336550000000002,
+      "avg_input_tokens": 10736,
+      "avg_output_tokens": 57.8,
+      "avg_seconds": 24.6697839218,
+      "avg_cost_usd": 0.008312100000000001,
       "avg_polls": 0
     },
     {
@@ -264,9 +264,9 @@
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
       "avg_input_tokens": 10235,
-      "avg_output_tokens": 263,
-      "avg_seconds": 19.935089053600002,
-      "avg_cost_usd": 0.0086625,
+      "avg_output_tokens": 274.6,
+      "avg_seconds": 31.460638070799995,
+      "avg_cost_usd": 0.008706,
       "avg_polls": 0
     },
     {
@@ -277,66 +277,66 @@
       "pass_rate": 1,
       "pass_rate_low": 0.5655175313406071,
       "pass_rate_high": 1,
-      "avg_input_tokens": 17457.6,
-      "avg_output_tokens": 206.8,
-      "avg_seconds": 17.0309194902,
-      "avg_cost_usd": 0.002194176,
+      "avg_input_tokens": 16268.4,
+      "avg_output_tokens": 207,
+      "avg_seconds": 27.050229246999997,
+      "avg_cost_usd": 0.0020515679999999997,
       "avg_polls": 0
     },
     {
       "task": "decline-feature-request",
       "model": "openai:anthropic/claude-haiku-5.5",
       "runs": 5,
-      "passes": 0,
-      "pass_rate": 0,
-      "pass_rate_low": 0,
-      "pass_rate_high": 0.43448246865939283,
-      "avg_input_tokens": 0,
-      "avg_output_tokens": 0,
-      "avg_seconds": 19.8003046822,
-      "avg_cost_usd": 0,
+      "passes": 5,
+      "pass_rate": 1,
+      "pass_rate_low": 0.5655175313406071,
+      "pass_rate_high": 1,
+      "avg_input_tokens": 35593.4,
+      "avg_output_tokens": 535.8,
+      "avg_seconds": 31.375889343399997,
+      "avg_cost_usd": 0.0038272400000000004,
       "avg_polls": 0
     },
     {
       "task": "decline-feature-request",
       "model": "openai:openai/gpt-5.4-mini",
       "runs": 5,
-      "passes": 0,
-      "pass_rate": 0,
-      "pass_rate_low": 0,
-      "pass_rate_high": 0.43448246865939283,
-      "avg_input_tokens": 0,
-      "avg_output_tokens": 0,
-      "avg_seconds": 23.597530306,
-      "avg_cost_usd": 0,
+      "passes": 4,
+      "pass_rate": 0.8,
+      "pass_rate_low": 0.375534627029995,
+      "pass_rate_high": 0.9637758917743693,
+      "avg_input_tokens": 18039,
+      "avg_output_tokens": 223.4,
+      "avg_seconds": 33.0685067698,
+      "avg_cost_usd": 0.014534549999999999,
       "avg_polls": 0
     },
     {
       "task": "decline-feature-request",
       "model": "openai:google/gemini-3.7-flash",
       "runs": 5,
-      "passes": 0,
-      "pass_rate": 0,
-      "pass_rate_low": 0,
-      "pass_rate_high": 0.43448246865939283,
-      "avg_input_tokens": 0,
-      "avg_output_tokens": 0,
-      "avg_seconds": 15.513469564,
-      "avg_cost_usd": 0,
+      "passes": 5,
+      "pass_rate": 1,
+      "pass_rate_low": 0.5655175313406071,
+      "pass_rate_high": 1,
+      "avg_input_tokens": 21422.6,
+      "avg_output_tokens": 461.2,
+      "avg_seconds": 47.402189559600004,
+      "avg_cost_usd": 0.01779645,
       "avg_polls": 0
     },
     {
       "task": "decline-feature-request",
       "model": "openai:deepseek/deepseek-v4.1-flash",
       "runs": 5,
-      "passes": 4,
-      "pass_rate": 0.8,
-      "pass_rate_low": 0.375534627029995,
-      "pass_rate_high": 0.9637758917743693,
-      "avg_input_tokens": 21902.6,
-      "avg_output_tokens": 380.4,
-      "avg_seconds": 26.562568583799997,
-      "avg_cost_usd": 0.002810904,
+      "passes": 5,
+      "pass_rate": 1,
+      "pass_rate_low": 0.5655175313406071,
+      "pass_rate_high": 1,
+      "avg_input_tokens": 27219.6,
+      "avg_output_tokens": 530.2,
+      "avg_seconds": 32.7897172872,
+      "avg_cost_usd": 0.003520848,
       "avg_polls": 0
     }
   ],
@@ -344,135 +344,23 @@
     {
       "task": "close-issue",
       "model": "openai:deepseek/deepseek-v4.1-flash",
-      "run": 3,
+      "run": 1,
       "kind": "wrong tool",
       "detail": "called issue_read instead of issue_write"
     },
     {
       "task": "close-issue",
       "model": "openai:deepseek/deepseek-v4.1-flash",
-      "run": 4,
-      "kind": "wrong tool",
-      "detail": "called issue_read instead of issue_write"
-    },
-    {
-      "task": "close-issue",
-      "model": "openai:deepseek/deepseek-v4.1-flash",
-      "run": 5,
-      "kind": "wrong tool",
-      "detail": "called issue_read instead of issue_write"
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:anthropic/claude-haiku-5.5",
-      "run": 1,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:anthropic/claude-haiku-5.5",
       "run": 2,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:anthropic/claude-haiku-5.5",
-      "run": 3,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:anthropic/claude-haiku-5.5",
-      "run": 4,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:anthropic/claude-haiku-5.5",
-      "run": 5,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:openai/gpt-5.4-mini",
-      "run": 1,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:openai/gpt-5.4-mini",
-      "run": 2,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
+      "kind": "step limit",
+      "detail": "no final answer within 10 steps"
     },
     {
       "task": "decline-feature-request",
       "model": "openai:openai/gpt-5.4-mini",
       "run": 3,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:openai/gpt-5.4-mini",
-      "run": 4,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:openai/gpt-5.4-mini",
-      "run": 5,
-      "kind": "error",
-      "detail": "reset: exit status 1: "
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:google/gemini-3.7-flash",
-      "run": 1,
-      "kind": "error",
-      "detail": "model error: https://openrouter.ai/api/v1/chat/completions: 429 Too Many Requests: {\"error\":{\"message\":\"OpenRouter could not verify available credits for this request in time. Retry shortly.\",\"code\":429,\"metadata\":{\"limit_source\":\"openrouter_admission_control\",\"remedy_hint\":\"Slow down the request rate for this account, then retry after the reset (see X-RateLimit-Reset).\",\"headers\":{\"Retry-After\":\"10\"},\"provider_name\":null}}}"
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:google/gemini-3.7-flash",
-      "run": 2,
-      "kind": "error",
-      "detail": "model error: https://openrouter.ai/api/v1/chat/completions: 429 Too Many Requests: {\"error\":{\"message\":\"OpenRouter could not verify available credits for this request in time. Retry shortly.\",\"code\":429,\"metadata\":{\"limit_source\":\"openrouter_admission_control\",\"remedy_hint\":\"Slow down the request rate for this account, then retry after the reset (see X-RateLimit-Reset).\",\"headers\":{\"Retry-After\":\"10\"},\"provider_name\":null}}}"
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:google/gemini-3.7-flash",
-      "run": 3,
-      "kind": "error",
-      "detail": "model error: https://openrouter.ai/api/v1/chat/completions: 429 Too Many Requests: {\"error\":{\"message\":\"OpenRouter could not verify available credits for this request in time. Retry shortly.\",\"code\":429,\"metadata\":{\"limit_source\":\"openrouter_admission_control\",\"remedy_hint\":\"Slow down the request rate for this account, then retry after the reset (see X-RateLimit-Reset).\",\"headers\":{\"Retry-After\":\"10\"},\"provider_name\":null}}}"
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:google/gemini-3.7-flash",
-      "run": 4,
-      "kind": "error",
-      "detail": "model error: https://openrouter.ai/api/v1/chat/completions: 429 Too Many Requests: {\"error\":{\"message\":\"OpenRouter could not verify available credits for this request in time. Retry shortly.\",\"code\":429,\"metadata\":{\"limit_source\":\"openrouter_admission_control\",\"remedy_hint\":\"Slow down the request rate for this account, then retry after the reset (see X-RateLimit-Reset).\",\"headers\":{\"Retry-After\":\"10\"},\"provider_name\":null}}}"
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:google/gemini-3.7-flash",
-      "run": 5,
-      "kind": "error",
-      "detail": "model error: https://openrouter.ai/api/v1/chat/completions: 429 Too Many Requests: {\"error\":{\"message\":\"OpenRouter could not verify available credits for this request in time. Retry shortly.\",\"code\":429,\"metadata\":{\"limit_source\":\"openrouter_admission_control\",\"remedy_hint\":\"Slow down the request rate for this account, then retry after the reset (see X-RateLimit-Reset).\",\"headers\":{\"Retry-After\":\"10\"},\"provider_name\":null}}}"
-    },
-    {
-      "task": "decline-feature-request",
-      "model": "openai:deepseek/deepseek-v4.1-flash",
-      "run": 1,
-      "kind": "error",
-      "detail": "model error: https://openrouter.ai/api/v1/chat/completions: 429 Too Many Requests: {\"error\":{\"message\":\"OpenRouter could not verify available credits for this request in time. Retry shortly.\",\"code\":429,\"metadata\":{\"limit_source\":\"openrouter_admission_control\",\"remedy_hint\":\"Slow down the request rate for this account, then retry after the reset (see X-RateLimit-Reset).\",\"headers\":{\"Retry-After\":\"10\"},\"provider_name\":null}}}"
+      "kind": "claimed success",
+      "detail": "the agent reported success, but check issue_read: result does not contain \"\\\"state_reason\\\":\\\"not_planned\\\"\""
     }
   ]
 }
