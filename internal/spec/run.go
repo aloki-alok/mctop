@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/aloki-alok/mctop/mcpclient"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -30,17 +31,77 @@ type Result struct {
 	Detail string `json:"detail"`
 }
 
-func Run(ctx context.Context, c *mcpclient.Client, s *Spec) []Result {
+type Reconnect func(context.Context) (*mcpclient.Client, error)
+
+func Run(ctx context.Context, c *mcpclient.Client, s *Spec, reconnect Reconnect) []Result {
 	var results []Result
 	results = append(results, checkTools(ctx, c, s.Expect.Tools)...)
 	results = append(results, checkSchemas(ctx, c, s.Expect.Schemas)...)
-	return append(results, runCalls(ctx, c, s.Calls)...)
+	before := frozenList{}
+	before.tools, before.err = c.Tools(ctx)
+	calls, links := runCalls(ctx, c, s.Calls)
+	results = append(results, calls...)
+	return append(results, behaviorChecks(ctx, c, s, links, before, reconnect)...)
 }
 
-func runCalls(ctx context.Context, c Caller, calls []Call) []Result {
+const checkTimeout = time.Minute
+
+func behaviorChecks(ctx context.Context, c *mcpclient.Client, s *Spec, links []*sdk.ResourceLink, before frozenList, reconnect Reconnect) []Result {
+	var results []Result
+	own := func(check func(context.Context)) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), checkTimeout)
+		defer cancel()
+		check(ctx)
+	}
+	if s.Checks.on(s.Checks.BadArguments) {
+		own(func(ctx context.Context) { results = append(results, checkBadArguments(ctx, c)) })
+	}
+	if s.Checks.on(s.Checks.ResourceLinks) {
+		own(func(ctx context.Context) {
+			if r := checkResourceLinks(ctx, c, links); r != nil {
+				results = append(results, *r)
+			}
+		})
+	}
+	if s.Checks.on(s.Checks.StableList) && reconnect != nil {
+		own(func(ctx context.Context) { results = append(results, stableAcrossConnections(ctx, before, reconnect)) })
+	}
+	if s.Checks.on(s.Checks.Origin) {
+		own(func(ctx context.Context) {
+			if r := checkOrigin(ctx, s.Server.URL, s.Server.Headers, s.Server.SSE); r != nil {
+				results = append(results, *r)
+			}
+		})
+	}
+	return results
+}
+
+type frozenList struct {
+	tools []*sdk.Tool
+	err   error
+}
+
+func (f frozenList) Tools(context.Context) ([]*sdk.Tool, error) { return f.tools, f.err }
+
+func stableAcrossConnections(ctx context.Context, before frozenList, reconnect Reconnect) Result {
+	second, err := reconnect(ctx)
+	if err != nil {
+		return Result{Name: "tool list is the same on a second connection", Detail: "second connection: " + err.Error()}
+	}
+	defer second.Close()
+	return checkStableList(ctx, before, second)
+}
+
+func runCalls(ctx context.Context, c Caller, calls []Call) ([]Result, []*sdk.ResourceLink) {
 	results := make([]Result, len(calls))
+	var links []*sdk.ResourceLink
 	for i, call := range calls {
-		r, output := assertCall(ctx, c, call)
+		r, res := assertCall(ctx, c, call)
+		output := ""
+		if res != nil {
+			output = mcpclient.RenderContent(res.Content)
+			links = append(links, resourceLinks(res)...)
+		}
 		if r.Pass && expectsSuccess(call) {
 			if problem := replyProblem(output, call.Assert.MaxTokens); problem != "" {
 				r.Pass, r.Detail = false, problem
@@ -48,7 +109,17 @@ func runCalls(ctx context.Context, c Caller, calls []Call) []Result {
 		}
 		results[i] = r
 	}
-	return results
+	return results, links
+}
+
+func resourceLinks(res *sdk.CallToolResult) []*sdk.ResourceLink {
+	var out []*sdk.ResourceLink
+	for _, c := range res.Content {
+		if l, ok := c.(*sdk.ResourceLink); ok {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 func replyProblem(output string, budget int) string {
@@ -137,23 +208,23 @@ func expectsSuccess(call Call) bool {
 	return call.Assert.NotError == nil || *call.Assert.NotError
 }
 
-func assertCall(ctx context.Context, c Caller, call Call) (Result, string) {
+func assertCall(ctx context.Context, c Caller, call Call) (Result, *sdk.CallToolResult) {
 	name := "call " + call.Tool
 	res, err := c.Call(ctx, call.Tool, call.Args)
 	if err != nil {
-		return Result{Name: name, Pass: false, Detail: "call failed: " + err.Error()}, ""
+		return Result{Name: name, Pass: false, Detail: "call failed: " + err.Error()}, nil
 	}
 
 	output := mcpclient.RenderContent(res.Content)
 	switch {
 	case expectsSuccess(call) && res.IsError:
-		return Result{Name: name, Pass: false, Detail: "tool returned an error: " + output}, output
+		return Result{Name: name, Pass: false, Detail: "tool returned an error: " + output}, res
 	case !expectsSuccess(call) && !res.IsError:
-		return Result{Name: name, Pass: false, Detail: "expected an error but the call succeeded"}, output
+		return Result{Name: name, Pass: false, Detail: "expected an error but the call succeeded"}, res
 	}
 
 	if call.Assert.Contains != "" && !strings.Contains(output, call.Assert.Contains) {
-		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("result does not contain %q", call.Assert.Contains)}, output
+		return Result{Name: name, Pass: false, Detail: fmt.Sprintf("result does not contain %q", call.Assert.Contains)}, res
 	}
-	return Result{Name: name, Pass: true, Detail: "ok"}, output
+	return Result{Name: name, Pass: true, Detail: "ok"}, res
 }

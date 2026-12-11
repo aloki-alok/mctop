@@ -34,7 +34,9 @@ func Test(args []string) int {
 	}
 	defer client.Close()
 
-	results := spec.Run(ctx, client, s)
+	results := spec.Run(ctx, client, s, func(ctx context.Context) (*mcpclient.Client, error) {
+		return dial(ctx, s.Server.Target(), mcpclient.Options{Headers: s.Server.Headers, SSE: s.Server.SSE})
+	})
 	if failed := report(results, asJSON); failed > 0 {
 		return 1
 	}
