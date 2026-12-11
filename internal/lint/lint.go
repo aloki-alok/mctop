@@ -55,6 +55,8 @@ type Finding struct {
 
 type Server struct {
 	ProtocolVersion string
+	Logging         bool
+	SSE             bool
 	Tools           []*sdk.Tool
 }
 
@@ -74,11 +76,12 @@ func Lint(s Server) Report {
 		r.Tokens += sizes[i]
 	}
 	r.Findings = append(r.Findings, serverFindings(s, r.Tokens)...)
+	r.Findings = append(r.Findings, specServerFindings(s)...)
 	serverPenalty := penalty(r.Findings)
 
 	toolScores := 0
 	for i, t := range s.Tools {
-		found := toolFindings(t, sizes[i])
+		found := append(toolFindings(t, sizes[i]), specToolFindings(t)...)
 		found = append(found, securityFindings(t)...)
 		found = append(found, sameAsEarlier(s.Tools[:i], t)...)
 		r.Findings = append(r.Findings, found...)

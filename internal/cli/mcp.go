@@ -107,7 +107,7 @@ func MCP(version string) int {
 }
 
 func newMCPServer(version string) *sdk.Server {
-	srv := sdk.NewServer(&sdk.Implementation{Name: "mctop", Version: version}, nil)
+	srv := sdk.NewServer(&sdk.Implementation{Name: "mctop", Version: version}, &sdk.ServerOptions{Capabilities: &sdk.ServerCapabilities{}})
 	open := true
 	notes := func(title string) *sdk.ToolAnnotations {
 		return &sdk.ToolAnnotations{Title: title, OpenWorldHint: &open}
@@ -188,7 +188,7 @@ func lintTool(ctx context.Context, _ *sdk.CallToolRequest, in targetIn) (*sdk.Ca
 		return nil, lintOut{}, err
 	}
 	name, _ := client.Server()
-	return nil, lintOut{Server: name, Report: lint.Lint(lint.Server{ProtocolVersion: client.ProtocolVersion(), Tools: tools})}, nil
+	return nil, lintOut{Server: name, Report: lint.Lint(lint.Server{ProtocolVersion: client.ProtocolVersion(), Logging: client.HasLogging(), SSE: in.SSE, Tools: tools})}, nil
 }
 
 func callTool(ctx context.Context, _ *sdk.CallToolRequest, in callIn) (*sdk.CallToolResult, callOut, error) {

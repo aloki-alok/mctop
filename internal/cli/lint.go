@@ -89,7 +89,7 @@ func Lint(args []string) int {
 		fmt.Fprintln(os.Stderr, "mctop: list tools:", err)
 		return 1
 	}
-	report := lint.Lint(lint.Server{ProtocolVersion: client.ProtocolVersion(), Tools: tools})
+	report := lint.Lint(lint.Server{ProtocolVersion: client.ProtocolVersion(), Logging: client.HasLogging(), SSE: a.conn.SSE, Tools: tools})
 
 	if a.json {
 		enc := json.NewEncoder(os.Stdout)

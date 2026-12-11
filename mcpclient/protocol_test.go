@@ -55,3 +55,29 @@ func TestConnectNegotiatesEachProtocolRevision(t *testing.T) {
 		}
 	}
 }
+
+func TestHasLoggingReadsTheServerCapability(t *testing.T) {
+	for _, logging := range []bool{false, true} {
+		caps := &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}}
+		if logging {
+			caps.Logging = &sdk.LoggingCapabilities{}
+		}
+		handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server {
+			return sdk.NewServer(&sdk.Implementation{Name: "logs", Version: "1"}, &sdk.ServerOptions{Capabilities: caps})
+		}, &sdk.StreamableHTTPOptions{Stateless: true})
+		ts := httptest.NewServer(handler)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		c, err := Connect(ctx, ts.URL, Options{Notify: func(string, any) {}})
+		if err != nil {
+			cancel()
+			ts.Close()
+			t.Fatalf("connect: %v", err)
+		}
+		if got := c.HasLogging(); got != logging {
+			t.Errorf("HasLogging() = %v, server advertised logging %v", got, logging)
+		}
+		c.Close()
+		cancel()
+		ts.Close()
+	}
+}
