@@ -2,6 +2,15 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.21.0 (2026-12-11)
+
+- `mctop clients <target>` shows which MCP clients a server works in: Claude Code, claude.ai, the Messages API, VS Code, Cursor, Codex, ChatGPT, Gemini CLI, Windsurf, Zed and Goose. Each line is works, the limit it breaks with a fix, or unknown when the client publishes no limit. Every limit links its source.
+- `mctop lint` flags tool names outside the spec format, input and output schemas that are not valid JSON Schema 2020-12 or have a `$ref` that does not resolve, the deprecated logging capability and HTTP+SSE transport, and an `anthropic/maxResultSizeChars` over 500,000.
+- `mctop test` checks how a server behaves on every run: bad arguments must come back as tool errors, resource links must open, the tool list must match on a second connection, and a local server must refuse a foreign `Origin`. Turn any check off under `checks:`.
+- `mctop guard --http` and `mctop wait --http` speak MCP 2026-07-28 to current clients and 2025-11-25 to older ones on the same endpoint, and refuse requests from non-local web origins.
+- `wait_for_event` on a 2026-07-28 server fails at once on a resource it cannot read, instead of waiting out its timeout.
+- `mctop mcp` no longer advertises the deprecated logging capability.
+
 ## v0.20.0 (2026-12-11)
 
 - mctop connects to, tests and lints servers on MCP 2026-07-28, the revision with no `initialize` handshake and no session ids. Servers on older revisions still connect.
