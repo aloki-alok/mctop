@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"slices"
@@ -118,7 +119,7 @@ func Guard(args []string) int {
 
 func serveHTTP(ctx context.Context, srv *sdk.Server, addr string) error {
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, nil))
+	mux.Handle("/mcp", mcpHandler(srv))
 	hs := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	errc := make(chan error, 1)
 	go func() { errc <- hs.ListenAndServe() }()
@@ -131,4 +132,33 @@ func serveHTTP(ctx context.Context, srv *sdk.Server, addr string) error {
 	case err := <-errc:
 		return err
 	}
+}
+
+const statelessProtocol = "2026-07-28"
+
+func mcpHandler(srv *sdk.Server) http.Handler {
+	serve := func(*http.Request) *sdk.Server { return srv }
+	stateful := sdk.NewStreamableHTTPHandler(serve, nil)
+	stateless := sdk.NewStreamableHTTPHandler(serve, &sdk.StreamableHTTPOptions{Stateless: true})
+	route := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Mcp-Protocol-Version") >= statelessProtocol {
+			stateless.ServeHTTP(w, r)
+			return
+		}
+		stateful.ServeHTTP(w, r)
+	})
+	return localOriginsOnly(route)
+}
+
+func localOriginsOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if origin := r.Header.Get("Origin"); origin != "" {
+			u, err := url.Parse(origin)
+			if err != nil || !isLoopback(u.Hostname()) {
+				http.Error(w, "Forbidden: unknown Origin", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }

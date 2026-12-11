@@ -40,7 +40,10 @@ type Options struct {
 
 var discoverBudget = 10 * time.Second
 
-const legacyProtocol = "2025-11-25"
+const (
+	legacyProtocol    = "2025-11-25"
+	statelessProtocol = "2026-07-28"
+)
 
 // Connect dials a target and returns an initialized client. A target is either
 // an http(s):// URL served over the streamable HTTP transport or a command to
@@ -105,6 +108,11 @@ func (c *Client) CanSubscribe() bool {
 }
 
 func (c *Client) Subscribe(ctx context.Context, uri string) error {
+	if c.ProtocolVersion() >= statelessProtocol {
+		if _, err := c.ReadResource(ctx, uri); err != nil {
+			return err
+		}
+	}
 	return c.sess.Subscribe(ctx, &sdk.SubscribeParams{URI: uri})
 }
 
