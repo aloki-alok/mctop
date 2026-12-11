@@ -2,6 +2,13 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.20.0 (2026-12-11)
+
+- mctop connects to, tests and lints servers on MCP 2026-07-28, the revision with no `initialize` handshake and no session ids. Servers on older revisions still connect.
+- `mctop lint` flags servers still on 2025-11-25 or older as `old-protocol`.
+- `mctop test` fails a reply that was cut off in place or runs over 10,000 tokens, the size where Claude Code starts warning. Raise the budget per call with `assert.max_tokens`.
+- `mctop lint` warns when a "get" or "read" tool has no way to ask for less data, such as a page, a range or a field list.
+
 ## v0.19.0 (2026-12-10)
 
 - `mctop lint` flags prompt injection, data exfiltration, hidden Unicode, leaked secrets, credential parameters, and command and URL inputs with no limits.
