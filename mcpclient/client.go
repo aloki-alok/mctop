@@ -158,7 +158,6 @@ func (c *Client) ProtocolVersion() string {
 	return ""
 }
 
-// Instructions returns the server's instructions to agents, or "" if it sent none.
 func (c *Client) Instructions() string {
 	if r := c.sess.InitializeResult(); r != nil {
 		return r.Instructions
