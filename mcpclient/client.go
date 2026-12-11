@@ -158,6 +158,14 @@ func (c *Client) ProtocolVersion() string {
 	return ""
 }
 
+// Instructions returns the server's instructions to agents, or "" if it sent none.
+func (c *Client) Instructions() string {
+	if r := c.sess.InitializeResult(); r != nil {
+		return r.Instructions
+	}
+	return ""
+}
+
 // HasResources reports whether the server advertised the resources capability.
 // Calling resources/list on a server that lacks it can error and, over HTTP,
 // tear down the session, so callers gate on this.
