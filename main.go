@@ -60,6 +60,8 @@ func run(args []string) int {
 		return cli.Eval(args[1:])
 	case "lint":
 		return cli.Lint(args[1:])
+	case "clients":
+		return cli.Clients(args[1:])
 	case "mcp":
 		return cli.MCP(version)
 	case "tasks":
@@ -104,6 +106,7 @@ Usage:
   mctop <target>              open the TUI against a server
   mctop ls <target>           list tools, resources, and prompts
   mctop lint <target>         score the tool list for agents, no API key needed
+  mctop clients <target>      which MCP clients the server works in, and why not
   mctop call <target> <tool>  call one tool and print the result
   mctop test <spec.yaml>      run a contract, exit 0 on pass, 1 on fail
   mctop record <target>       browse a server and save the calls as a spec (-o spec.yaml)

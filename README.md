@@ -24,6 +24,8 @@ Looking for the memcached monitor? That is a different mctop. This one speaks MC
   when it breaks.
 - **Lint** it for agents: `mctop lint <target>` scores the tool list in seconds,
   with no API key.
+- **Check clients**: `mctop clients <target>` shows which MCP clients the server
+  works in, and the limit it breaks in the others.
 
 ## Install
 
@@ -46,6 +48,7 @@ Then `mctop upgrade` keeps it current, however you installed it.
 mctop <target>                 open the interactive client against a server
 mctop ls <target>              list tools, resources, and prompts
 mctop lint <target>            score the tool list for agents, no API key needed
+mctop clients <target>         which MCP clients the server works in, and why not
 mctop tasks <session.jsonl>    turn a Claude Code session into eval tasks
 mctop mcp                      serve mctop's checks as MCP tools, for agents
 mctop call <target> <tool>     call one tool and print the result
@@ -197,6 +200,27 @@ It checks for:
 - free-form command, code and URL parameters with no enum or pattern.
 
 Token counts are estimates. `--min-score N` exits 1 below N, so lint can gate CI. `--report json` prints the report as JSON.
+
+## Check which clients a server works in
+
+Each MCP client has its own limits on tool counts, name lengths, description and instruction lengths, and transports. `mctop clients` checks a server against the limits each client publishes, and prints one line per client.
+
+```
+$ mctop clients https://mcp.deepwiki.com/mcp
+DeepWiki 4.0.2 · MCP 2026-07-28 · 3 tools
+
+  works    Claude Code
+  unknown  claude.ai      no published limit for tools, names, descriptions, instructions
+  limit    Codex          instructions are 3752 chars; Codex reads the first 512
+                          fix: put what an agent must know in the first 512 chars
+  ...
+```
+
+- **works**: every limit the client publishes is known, and the server passes all of them.
+- **limit**: the server breaks a published limit. The line names the limit and the fix.
+- **unknown**: the client has not published a limit for that area. Unknown is never a pass.
+
+The clients are Claude Code, claude.ai, the Messages API, VS Code, Cursor, Codex, ChatGPT, Gemini CLI, Windsurf, Zed and Goose. Each limit links its source in [internal/clients/limits.go](internal/clients/limits.go), with the date it was checked. `--report json` prints every result with its source.
 
 ## Measuring how often agents succeed
 

@@ -13,7 +13,7 @@ import (
 func serverOn(t *testing.T, versions ...string) string {
 	t.Helper()
 	handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server {
-		srv := sdk.NewServer(&sdk.Implementation{Name: "versioned", Version: "1"}, &sdk.ServerOptions{SupportedProtocolVersions: versions})
+		srv := sdk.NewServer(&sdk.Implementation{Name: "versioned", Version: "1"}, &sdk.ServerOptions{SupportedProtocolVersions: versions, Instructions: "call ping first"})
 		sdk.AddTool(srv, &sdk.Tool{Name: "ping", Description: "reply ok"},
 			func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, any, error) {
 				return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "ok"}}}, nil, nil
@@ -43,6 +43,9 @@ func TestConnectNegotiatesEachProtocolRevision(t *testing.T) {
 			}
 			if name, _ := c.Server(); name != "versioned" {
 				t.Errorf("MCP %s, traced %v: server name %q", version, traced, name)
+			}
+			if got := c.Instructions(); got != "call ping first" {
+				t.Errorf("MCP %s, traced %v: instructions %q", version, traced, got)
 			}
 			if res, err := c.Call(ctx, "ping", map[string]any{}); err != nil || res.IsError {
 				t.Errorf("MCP %s, traced %v: call ping: %v", version, traced, err)
