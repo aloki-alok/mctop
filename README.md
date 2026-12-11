@@ -302,6 +302,16 @@ Each run gets a fresh connection, so a stdio server starts clean every time. If
 the check already passes before the agent acts (an HTTP server that kept the
 last run's booking), mctop reports the run as an error instead of a pass.
 
+If the server keeps state between runs, give the task a `reset` shell command.
+mctop runs it before every run. If the command exits non-zero, the run is an
+error and the agent does not start:
+
+```yaml
+  - name: close-issue
+    prompt: "Close issue #2 in octo/sandbox."
+    reset: "gh issue reopen 2 -R octo/sandbox"
+```
+
 - `openai:<model>` works with any OpenAI-compatible API. It reads
   `OPENAI_API_KEY`, and `OPENAI_BASE_URL` points it at OpenRouter, Ollama,
   llama.cpp, or another provider.

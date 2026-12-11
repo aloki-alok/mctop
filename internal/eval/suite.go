@@ -26,6 +26,7 @@ type Task struct {
 	Prompt   string `yaml:"prompt"`
 	Expect   Expect `yaml:"expect,omitempty"`
 	MaxSteps int    `yaml:"max_steps,omitempty"`
+	Reset    string `yaml:"reset,omitempty"`
 }
 
 type Expect struct {

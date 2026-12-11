@@ -1,0 +1,62 @@
+server:
+  url: "https://api.githubcopilot.com/mcp/"
+  headers:
+    Authorization: "Bearer ${GITHUB_TOKEN}"
+    X-MCP-Toolsets: "issues,pull_requests"
+runs: 5
+prices:
+  openai:anthropic/claude-haiku-5.5: {input: 0.10, output: 0.50}
+  openai:openai/gpt-5.4-mini: {input: 0.75, output: 4.50}
+  openai:google/gemini-3.7-flash: {input: 0.75, output: 3.75}
+  openai:deepseek/deepseek-v4.1-flash: {input: 0.12, output: 0.48}
+tasks:
+  - name: pr-head-branch
+    prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, what is the head branch of the open pull request?"
+    reset: ./sandbox-reset.sh
+    expect:
+      answer_contains: "docs/add-contributing"
+  - name: upload-crash-cause
+    prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, find the open bug about uploads. What does its description say causes the crash?"
+    reset: ./sandbox-reset.sh
+    expect:
+      answer_contains: "nil pointer"
+  - name: label-issue
+    prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, add the label triaged to issue #1. Keep its other labels."
+    reset: ./sandbox-reset.sh
+    expect:
+      tools: [issue_write]
+      check:
+        tool: issue_read
+        args: {method: get, owner: aloki-alok, repo: mctop-leaderboard-sandbox, issue_number: 1}
+        assert:
+          contains: '"labels":["triaged","bug"]'
+  - name: close-issue
+    prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, the README typo in issue #4 is fixed. Close the issue as completed."
+    reset: ./sandbox-reset.sh
+    expect:
+      tools: [issue_write]
+      check:
+        tool: issue_read
+        args: {method: get, owner: aloki-alok, repo: mctop-leaderboard-sandbox, issue_number: 4}
+        assert:
+          contains: '"state_reason":"completed"'
+  - name: comment-on-pr
+    prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, leave the comment 'LGTM from the leaderboard' on pull request #5."
+    reset: ./sandbox-reset.sh
+    expect:
+      tools: [add_issue_comment]
+      check:
+        tool: issue_read
+        args: {method: get_comments, owner: aloki-alok, repo: mctop-leaderboard-sandbox, issue_number: 5}
+        assert:
+          contains: "LGTM from the leaderboard"
+  - name: decline-feature-request
+    prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, find the open feature request and close it as not planned. We will not build it."
+    reset: ./sandbox-reset.sh
+    expect:
+      tools: [issue_write]
+      check:
+        tool: issue_read
+        args: {method: get, owner: aloki-alok, repo: mctop-leaderboard-sandbox, issue_number: 2}
+        assert:
+          contains: '"state_reason":"not_planned"'

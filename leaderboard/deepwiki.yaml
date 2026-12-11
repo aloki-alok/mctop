@@ -1,0 +1,22 @@
+server:
+  url: "https://mcp.deepwiki.com/mcp"
+runs: 5
+prices:
+  openai:anthropic/claude-haiku-5.5: {input: 0.10, output: 0.50}
+  openai:openai/gpt-5.4-mini: {input: 0.75, output: 4.50}
+  openai:google/gemini-3.7-flash: {input: 0.75, output: 3.75}
+  openai:deepseek/deepseek-v4.1-flash: {input: 0.12, output: 0.48}
+tasks:
+  - name: uv-resolver-crate
+    prompt: "Using DeepWiki, find which crate in the astral-sh/uv repository implements the dependency resolver. Answer with the crate name."
+    expect:
+      answer_contains: "uv-resolver"
+  - name: go-sdk-mrtr-section
+    prompt: "Using DeepWiki, look at the documentation topics for the modelcontextprotocol/go-sdk repository. What is the section number of the page about multi-round-trip requests?"
+    expect:
+      tools: [read_wiki_structure]
+      answer_contains: "5.4"
+  - name: react-reconciler-package
+    prompt: "Using DeepWiki, find the name of the package in the facebook/react repository that holds the reconciler shared by React DOM and React Native."
+    expect:
+      answer_contains: "react-reconciler"
