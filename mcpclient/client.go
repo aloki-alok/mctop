@@ -110,7 +110,7 @@ func (c *Client) CanSubscribe() bool {
 func (c *Client) Subscribe(ctx context.Context, uri string) error {
 	if c.ProtocolVersion() >= statelessProtocol {
 		if _, err := c.ReadResource(ctx, uri); err != nil {
-			return fmt.Errorf("subscribe to %s: %w", uri, err)
+			return err
 		}
 	}
 	return c.sess.Subscribe(ctx, &sdk.SubscribeParams{URI: uri})

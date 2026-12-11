@@ -47,15 +47,18 @@ func TestServedHandlerSpeaksBothRevisions(t *testing.T) {
 		t.Fatalf("call over 2025-11-25: %v", err)
 	}
 
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Origin", "https://evil.example")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("a foreign Origin got %d, want 403", resp.StatusCode)
+	for origin, want := range map[string]int{"https://evil.example": http.StatusForbidden, "http://localhost:6274": http.StatusOK, "http://127.0.0.1:5173": http.StatusOK} {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, ts.URL, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"b","version":"1"}}}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Origin", origin)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("Origin %s got %d, want %d", origin, resp.StatusCode, want)
+		}
 	}
 }

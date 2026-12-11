@@ -2,8 +2,10 @@ package mcpclient
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,7 +113,7 @@ func TestSubscribeFailsAtOnceOnAnUnknownResourceIn2026(t *testing.T) {
 		t.Fatalf("negotiated %s", c.ProtocolVersion())
 	}
 	start := time.Now()
-	if err := c.Subscribe(ctx, "note://missing"); err == nil || time.Since(start) > 3*time.Second {
+	if err := c.Subscribe(ctx, "note://missing"); err == nil || time.Since(start) > 3*time.Second || strings.Count(err.Error(), "note://missing") > 1 {
 		t.Fatalf("Subscribe to a missing resource: err %v after %s, want an error at once", err, time.Since(start))
 	}
 	if err := c.Subscribe(ctx, "note://today"); err != nil {
@@ -129,12 +131,15 @@ func TestAToolListChangeReachesTheClientIn2026(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	time.Sleep(200 * time.Millisecond)
-	sdk.AddTool(srv, &sdk.Tool{Name: "late", Description: "added after connect"}, func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, any, error) {
-		return &sdk.CallToolResult{}, nil, nil
-	})
-	for {
+	tick := time.NewTicker(200 * time.Millisecond)
+	defer tick.Stop()
+	for n := 0; ; {
 		select {
+		case <-tick.C:
+			n++
+			sdk.AddTool(srv, &sdk.Tool{Name: fmt.Sprintf("late_%d", n), Description: "added after connect"}, func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, any, error) {
+				return &sdk.CallToolResult{}, nil, nil
+			})
 		case m := <-changed:
 			if m == "notifications/tools/list_changed" {
 				return

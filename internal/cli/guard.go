@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"slices"
@@ -146,5 +147,18 @@ func mcpHandler(srv *sdk.Server) http.Handler {
 		}
 		stateful.ServeHTTP(w, r)
 	})
-	return http.NewCrossOriginProtection().Handler(route)
+	return localOriginsOnly(route)
+}
+
+func localOriginsOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if origin := r.Header.Get("Origin"); origin != "" {
+			u, err := url.Parse(origin)
+			if err != nil || !isLoopback(u.Hostname()) {
+				http.Error(w, "Forbidden: unknown Origin", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
