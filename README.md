@@ -211,7 +211,7 @@ DeepWiki 4.0.2 · MCP 2026-07-28 · 3 tools
 
   works    Claude Code
   unknown  claude.ai      no published limit for tools, names, descriptions, instructions
-  limit    Codex          instructions are 3786 chars; Codex reads the first 512
+  limit    Codex          instructions are 3752 chars; Codex reads the first 512
                           fix: put what an agent must know in the first 512 chars
   ...
 ```

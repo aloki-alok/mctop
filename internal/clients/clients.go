@@ -1,11 +1,13 @@
 package clients
 
 import (
+	"encoding/json"
 	"fmt"
-	"net"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -95,6 +97,14 @@ func (r Result) Status() Status {
 	}
 }
 
+func (r Result) MarshalJSON() ([]byte, error) {
+	type fields Result
+	return json.Marshal(struct {
+		Status Status `json:"status"`
+		fields
+	}{r.Status(), fields(r)})
+}
+
 func Check(s Server) []Result {
 	out := make([]Result, 0, len(table))
 	for _, c := range table {
@@ -128,18 +138,18 @@ func (l Limit) check(client string, s Server) []Break {
 		}
 	case NameLength:
 		return eachTool(s.Tools, func(t *sdk.Tool) *Break {
-			if len(t.Name) <= l.Max {
+			if utf8.RuneCountInString(t.Name) <= l.Max {
 				return nil
 			}
 			return &Break{
-				Message: fmt.Sprintf("tool %s has a %d-char name; %s drops names over %d", short(t.Name), len(t.Name), client, l.Max),
+				Message: fmt.Sprintf("tool %s has a %d-char name; %s drops names over %d", short(t.Name), utf8.RuneCountInString(t.Name), client, l.Max),
 				Fix:     fmt.Sprintf("shorten the name to %d chars or fewer", l.Max),
 			}
 		})
 	case PrefixedNameLength:
 		prefix := "mcp_" + s.Name + "_"
 		return eachTool(s.Tools, func(t *sdk.Tool) *Break {
-			full := len(prefix) + len(t.Name)
+			full := utf8.RuneCountInString(prefix + t.Name)
 			if full <= l.Max {
 				return nil
 			}
@@ -150,18 +160,18 @@ func (l Limit) check(client string, s Server) []Break {
 		})
 	case DescriptionLength:
 		return eachTool(s.Tools, func(t *sdk.Tool) *Break {
-			if len(t.Description) <= l.Max {
+			if utf8.RuneCountInString(t.Description) <= l.Max {
 				return nil
 			}
 			return &Break{
-				Message: fmt.Sprintf("tool %s has a %d-char description; %s cuts it at %d", short(t.Name), len(t.Description), client, l.Max),
+				Message: fmt.Sprintf("tool %s has a %d-char description; %s cuts it at %d", short(t.Name), utf8.RuneCountInString(t.Description), client, l.Max),
 				Fix:     "lead with what the tool does and when to use it, and move detail into parameter descriptions",
 			}
 		})
 	case InstructionsRead:
-		if len(s.Instructions) > l.Max {
+		if utf8.RuneCountInString(s.Instructions) > l.Max {
 			return []Break{{
-				Message: fmt.Sprintf("instructions are %d chars; %s reads the first %d", len(s.Instructions), client, l.Max),
+				Message: fmt.Sprintf("instructions are %d chars; %s reads the first %d", utf8.RuneCountInString(s.Instructions), client, l.Max),
 				Fix:     fmt.Sprintf("put what an agent must know in the first %d chars", l.Max),
 			}}
 		}
@@ -201,10 +211,11 @@ func eachTool(tools []*sdk.Tool, check func(*sdk.Tool) *Break) []Break {
 }
 
 func short(name string) string {
-	if len(name) <= 40 {
+	r := []rune(name)
+	if len(r) <= 40 {
 		return name
 	}
-	return name[:37] + "..."
+	return string(r[:37]) + "..."
 }
 
 func notPublic(target string, needHTTPS bool) string {
@@ -228,10 +239,19 @@ func notPublic(target string, needHTTPS bool) string {
 	return ""
 }
 
+var (
+	privateSuffixes = []string{".localhost", ".local", ".internal", ".lan", ".home.arpa"}
+	sharedAddresses = netip.MustParsePrefix("100.64.0.0/10")
+)
+
 func isPrivateHost(host string) bool {
-	if host == "localhost" || slices.ContainsFunc([]string{".localhost", ".local", ".internal"}, func(s string) bool { return strings.HasSuffix(host, s) }) {
-		return true
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || sharedAddresses.Contains(ip)
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsLinkLocalUnicast())
+	return looksNumeric(host) || !strings.Contains(host, ".") || slices.ContainsFunc(privateSuffixes, func(s string) bool { return strings.HasSuffix(host, s) })
+}
+
+func looksNumeric(host string) bool {
+	return strings.Trim(host, "0123456789.") == ""
 }

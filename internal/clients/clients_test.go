@@ -1,6 +1,7 @@
 package clients
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -163,4 +164,56 @@ func contains(xs []string, x string) bool {
 		}
 	}
 	return false
+}
+
+func TestPrivateHostsAreNotPublic(t *testing.T) {
+	for _, target := range []string{
+		"https://localhost./mcp",
+		"https://LOCALHOST/mcp",
+		"https://box.local./mcp",
+		"https://127.1/mcp",
+		"https://100.101.2.3/mcp",
+		"https://myhost/mcp",
+		"https://router.lan/mcp",
+		"https://nas.home.arpa/mcp",
+		"https://[::1]/mcp",
+		"https://[::ffff:127.0.0.1]/mcp",
+	} {
+		r := resultFor(t, Check(Server{Target: target, Tools: tools(1)}), "claude.ai")
+		if r.Status() != Breaks {
+			t.Errorf("%s read as public: %+v", target, r)
+		}
+	}
+	if r := resultFor(t, Check(Server{Target: "https://MCP.Example.com./mcp", Tools: tools(1)}), "claude.ai"); r.Status() == Breaks {
+		t.Errorf("a public host with a trailing dot broke: %+v", r)
+	}
+}
+
+func TestLimitsSitOnTheirExactEdge(t *testing.T) {
+	at := func(name, desc, instr int) []Result {
+		return Check(Server{Target: "uvx srv", Instructions: strings.Repeat("i", instr), Tools: []*sdk.Tool{{Name: strings.Repeat("n", name), Description: strings.Repeat("d", desc)}}})
+	}
+	if r := resultFor(t, at(128, 4096, 4096), "Claude Code"); r.Status() != Works {
+		t.Errorf("Claude Code at its exact limits: %+v", r)
+	}
+	if r := resultFor(t, at(1, 1, 512), "Codex"); r.Status() == Breaks {
+		t.Errorf("Codex at exactly 512: %+v", r)
+	}
+	if r := resultFor(t, at(1, 1, 513), "Codex"); r.Status() != Breaks {
+		t.Errorf("Codex at 513: %+v", r)
+	}
+}
+
+func TestLengthsCountCharactersNotBytes(t *testing.T) {
+	cjk := &sdk.Tool{Name: "x", Description: strings.Repeat("字", 1400)}
+	if r := resultFor(t, Check(Server{Target: "uvx srv", Tools: []*sdk.Tool{cjk}}), "Claude Code"); r.Status() != Works {
+		t.Errorf("1,400 CJK characters broke the 4,096 cap: %+v", r)
+	}
+}
+
+func TestStatusIsInTheJSON(t *testing.T) {
+	b, err := json.Marshal(Result{Client: "Codex", Unknown: []string{"tools"}})
+	if err != nil || !strings.Contains(string(b), `"status":"unknown"`) {
+		t.Fatalf("json %s, err %v", b, err)
+	}
 }

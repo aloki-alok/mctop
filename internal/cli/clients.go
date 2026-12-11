@@ -82,7 +82,14 @@ func Clients(args []string) int {
 	if a.json {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
-		if err := enc.Encode(results); err != nil {
+		report := struct {
+			Server   string           `json:"server"`
+			Version  string           `json:"version"`
+			Protocol string           `json:"protocol"`
+			Tools    int              `json:"tools"`
+			Clients  []clients.Result `json:"clients"`
+		}{name, version, client.ProtocolVersion(), len(tools), results}
+		if err := enc.Encode(report); err != nil {
 			fmt.Fprintln(os.Stderr, "mctop:", err)
 			return 1
 		}
@@ -115,6 +122,9 @@ func printClients(w io.Writer, s ui.Style, server, protocol string, tools int, r
 			}
 			if more := len(r.Breaks) - shownBreaks; more > 0 {
 				fmt.Fprintf(w, "  %-7s  %-13s  %s\n", "", "", s.Dim(fmt.Sprintf("and %d more (--report json lists all)", more)))
+			}
+			if len(r.Unknown) > 0 {
+				fmt.Fprintf(w, "  %-7s  %-13s  %s\n", "", "", s.Dim("no published limit for "+strings.Join(r.Unknown, ", ")))
 			}
 		}
 	}
