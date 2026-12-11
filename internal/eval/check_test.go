@@ -128,3 +128,32 @@ func TestCheckNeedsATool(t *testing.T) {
 		t.Fatalf("err = %v, want a check without a tool refused", err)
 	}
 }
+
+func TestResetRunsBeforeEachRun(t *testing.T) {
+	marker := t.TempDir() + "/reset-ran"
+	task := bookTask
+	task.Reset = "touch " + marker
+	run := RunTask(context.Background(), connectBookingServer(t, true), bookingAgent(), task, 0)
+	if !run.Pass {
+		t.Fatalf("run failed: %+v", run.Failure)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("reset did not run: %v", err)
+	}
+}
+
+func TestFailedResetErrorsTheRunBeforeTheAgentActs(t *testing.T) {
+	agent := bookingAgent()
+	task := bookTask
+	task.Reset = "echo repo locked >&2; exit 3"
+	run := RunTask(context.Background(), connectBookingServer(t, true), agent, task, 0)
+	if run.Pass || run.Failure == nil || run.Failure.Kind != Errored {
+		t.Fatalf("run = %+v, want an error", run.Failure)
+	}
+	if !strings.Contains(run.Failure.Detail, "repo locked") {
+		t.Fatalf("detail %q should carry the reset output", run.Failure.Detail)
+	}
+	if run.Steps != 0 {
+		t.Fatalf("agent took %d steps after a failed reset", run.Steps)
+	}
+}

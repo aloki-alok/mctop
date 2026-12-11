@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -129,6 +130,12 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 	offered := defs
 	if run.Mode == ModeCode {
 		offered = []ToolDef{codeToolDef(defs)}
+	}
+	if task.Reset != "" {
+		if out, err := exec.CommandContext(ctx, "sh", "-c", task.Reset).CombinedOutput(); err != nil {
+			run.Failure = &Failure{Kind: Errored, Detail: fmt.Sprintf("reset: %v: %s", err, strings.TrimSpace(string(out)))}
+			return run
+		}
 	}
 	if check := task.Expect.Check; check != nil && spec.CheckCall(ctx, srv, *check).Pass {
 		run.Failure = &Failure{Kind: Errored, Detail: fmt.Sprintf("check %s passes before the agent acts, so it cannot prove this run; start each run from a clean server", check.Tool)}
