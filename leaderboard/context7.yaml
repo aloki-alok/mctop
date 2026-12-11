@@ -1,0 +1,24 @@
+server:
+  url: "https://mcp.context7.com/mcp"
+runs: 5
+prices:
+  openai:anthropic/claude-haiku-5.5: {input: 0.10, output: 0.50}
+  openai:openai/gpt-5.4-mini: {input: 0.75, output: 4.50}
+  openai:google/gemini-3.7-flash: {input: 0.75, output: 3.75}
+  openai:deepseek/deepseek-v4.1-flash: {input: 0.12, output: 0.48}
+tasks:
+  - name: nextjs-library-id
+    prompt: "What is the Context7 library ID for the official Next.js repository?"
+    expect:
+      tools: [resolve-library-id]
+      answer_contains: "/vercel/next.js"
+  - name: zod4-email
+    prompt: "Using up-to-date Zod 4 documentation from Context7, which top-level function validates that a string is an email address? Give the call as code."
+    expect:
+      tools: [query-docs]
+      answer_contains: "z.email("
+  - name: nextjs16-middleware-rename
+    prompt: "Using up-to-date Next.js 16 documentation from Context7, what is middleware.ts renamed to? Give the new file name."
+    expect:
+      tools: [query-docs]
+      answer_contains: "proxy.ts"
