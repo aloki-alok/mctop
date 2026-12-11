@@ -188,7 +188,7 @@ func lintTool(ctx context.Context, _ *sdk.CallToolRequest, in targetIn) (*sdk.Ca
 		return nil, lintOut{}, err
 	}
 	name, _ := client.Server()
-	return nil, lintOut{Server: name, Report: lint.Lint(lint.Server{ProtocolVersion: client.ProtocolVersion(), Tools: tools})}, nil
+	return nil, lintOut{Server: name, Report: lint.Lint(lint.Server{ProtocolVersion: client.ProtocolVersion(), Logging: client.HasLogging(), SSE: in.SSE, Tools: tools})}, nil
 }
 
 func callTool(ctx context.Context, _ *sdk.CallToolRequest, in callIn) (*sdk.CallToolResult, callOut, error) {

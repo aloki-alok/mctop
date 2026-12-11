@@ -158,6 +158,11 @@ func (c *Client) ProtocolVersion() string {
 	return ""
 }
 
+func (c *Client) HasLogging() bool {
+	r := c.sess.InitializeResult()
+	return r != nil && r.Capabilities != nil && r.Capabilities.Logging != nil
+}
+
 func (c *Client) Instructions() string {
 	if r := c.sess.InitializeResult(); r != nil {
 		return r.Instructions

@@ -195,6 +195,10 @@ It checks for:
 - duplicate names, and duplicate or overlapping descriptions,
 - a tool list over 10,000 tokens,
 - an old protocol version,
+- tool names outside the spec's format (1 to 128 letters, digits, `_`, `-` or `.`),
+- input and output schemas that are not valid JSON Schema 2020-12, or have a `$ref` that does not resolve,
+- the deprecated logging capability and the deprecated HTTP+SSE transport,
+- an `anthropic/maxResultSizeChars` over 500,000, which Claude Code ignores,
 - injection phrases, data-exfiltration instructions and hidden Unicode in a tool's text, its title or its parameter descriptions,
 - tokens and keys leaked in a tool definition, and parameters that take a credential,
 - free-form command, code and URL parameters with no enum or pattern.
