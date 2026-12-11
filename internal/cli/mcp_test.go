@@ -143,7 +143,7 @@ func TestMCPInspectLintAndCall(t *testing.T) {
 func TestMCPRunSpec(t *testing.T) {
 	url := adderServer(t)
 	cs, ctx := connectMCP(t)
-	path := writeFile(t, "spec.yaml", fmt.Sprintf("server:\n  url: %q\nexpect:\n  tools: [add, missing]\n", url))
+	path := writeFile(t, "spec.yaml", fmt.Sprintf("server:\n  url: %q\nexpect:\n  tools: [add, missing]\nchecks: {bad_arguments: false, stable_list: false, origin: false}\n", url))
 
 	out := callMCP(t, cs, ctx, "run_spec", map[string]any{"path": path})
 	if out["passed"] != float64(1) || out["failed"] != float64(1) {

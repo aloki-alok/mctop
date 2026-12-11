@@ -78,14 +78,14 @@ func TestRunFailsWhenAToolSchemaDrifts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	same := Run(ctx, c, &Spec{Expect: Expect{Schemas: map[string]any{"add": pinned}}})
+	same := Run(ctx, c, schemasOnly(map[string]any{"add": pinned}), nil)
 	if len(same) != 1 || !same[0].Pass {
 		t.Fatalf("unchanged schema: %+v, want one pass", same)
 	}
 
 	props := pinned.(map[string]any)["properties"].(map[string]any)
 	props["b"] = map[string]any{"type": "string"}
-	drifted := Run(ctx, c, &Spec{Expect: Expect{Schemas: map[string]any{"add": pinned}}})
+	drifted := Run(ctx, c, schemasOnly(map[string]any{"add": pinned}), nil)
 	if len(drifted) != 1 || drifted[0].Pass {
 		t.Fatalf("drifted schema: %+v, want one fail", drifted)
 	}
@@ -93,7 +93,7 @@ func TestRunFailsWhenAToolSchemaDrifts(t *testing.T) {
 		t.Fatalf("detail %q does not name the changed field", drifted[0].Detail)
 	}
 
-	missing := Run(ctx, c, &Spec{Expect: Expect{Schemas: map[string]any{"gone": pinned}}})
+	missing := Run(ctx, c, schemasOnly(map[string]any{"gone": pinned}), nil)
 	if len(missing) != 1 || missing[0].Pass {
 		t.Fatalf("schema for a missing tool: %+v, want one fail", missing)
 	}
@@ -113,4 +113,9 @@ func TestSchemaDiffTreatsRequiredAsASet(t *testing.T) {
 	if len(diffs) != 1 {
 		t.Fatalf("diffs = %v, want one for a dropped required field", diffs)
 	}
+}
+
+func schemasOnly(schemas map[string]any) *Spec {
+	off := false
+	return &Spec{Expect: Expect{Schemas: schemas}, Checks: Checks{BadArguments: &off, ResourceLinks: &off, StableList: &off, Origin: &off}}
 }

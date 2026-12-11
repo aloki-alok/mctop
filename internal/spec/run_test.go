@@ -26,7 +26,7 @@ func TestCheckCallFailsCutReplies(t *testing.T) {
 		`partial file <response clipped>`,
 	}
 	for _, reply := range cut {
-		r := runCalls(context.Background(), replyCaller(reply), []Call{{Tool: "get_page"}})[0]
+		r := callResults(context.Background(), replyCaller(reply), []Call{{Tool: "get_page"}})[0]
 		if r.Pass {
 			t.Errorf("reply %q passed, want a cut-reply failure", reply)
 		}
@@ -45,7 +45,7 @@ func TestCheckCallPassesWholeRepliesWithANextPage(t *testing.T) {
 		`x = arr[truncated] + f(truncated)`,
 	}
 	for _, reply := range whole {
-		if r := runCalls(context.Background(), replyCaller(reply), []Call{{Tool: "list"}})[0]; !r.Pass {
+		if r := callResults(context.Background(), replyCaller(reply), []Call{{Tool: "list"}})[0]; !r.Pass {
 			t.Errorf("reply %q failed: %s", reply, r.Detail)
 		}
 	}
@@ -53,18 +53,18 @@ func TestCheckCallPassesWholeRepliesWithANextPage(t *testing.T) {
 
 func TestCheckCallFailsRepliesOverTheTokenBudget(t *testing.T) {
 	big := replyCaller(strings.Repeat("abcd", 10_001))
-	if r := runCalls(context.Background(), big, []Call{{Tool: "dump"}})[0]; r.Pass || !strings.Contains(r.Detail, "10000") {
+	if r := callResults(context.Background(), big, []Call{{Tool: "dump"}})[0]; r.Pass || !strings.Contains(r.Detail, "10000") {
 		t.Fatalf("a 10,001-token reply passed the default budget: %+v", r)
 	}
-	if r := runCalls(context.Background(), replyCaller(strings.Repeat("abcd", 9_999)), []Call{{Tool: "dump"}})[0]; !r.Pass {
+	if r := callResults(context.Background(), replyCaller(strings.Repeat("abcd", 9_999)), []Call{{Tool: "dump"}})[0]; !r.Pass {
 		t.Fatalf("a 9,999-token reply failed the default budget: %s", r.Detail)
 	}
 	raised := Call{Tool: "dump", Assert: Assert{MaxTokens: 20_000}}
-	if r := runCalls(context.Background(), big, []Call{raised})[0]; !r.Pass {
+	if r := callResults(context.Background(), big, []Call{raised})[0]; !r.Pass {
 		t.Fatalf("max_tokens 20000 should let a 10,001-token reply pass: %s", r.Detail)
 	}
 	lowered := Call{Tool: "dump", Assert: Assert{MaxTokens: 100}}
-	if r := runCalls(context.Background(), replyCaller(strings.Repeat("abcd", 101)), []Call{lowered})[0]; r.Pass {
+	if r := callResults(context.Background(), replyCaller(strings.Repeat("abcd", 101)), []Call{lowered})[0]; r.Pass {
 		t.Fatal("max_tokens 100 should fail a 101-token reply")
 	}
 }
@@ -74,7 +74,7 @@ func TestRunChecksReplySizeButCheckCallDoesNot(t *testing.T) {
 	if r := CheckCall(context.Background(), big, Call{Tool: "list_all"}); !r.Pass {
 		t.Fatalf("an eval state check is judged on content, not reply size: %s", r.Detail)
 	}
-	results := runCalls(context.Background(), big, []Call{{Tool: "list_all"}})
+	results := callResults(context.Background(), big, []Call{{Tool: "list_all"}})
 	if len(results) != 1 || results[0].Pass {
 		t.Fatalf("mctop test should fail the big cut reply: %+v", results)
 	}
@@ -83,7 +83,7 @@ func TestRunChecksReplySizeButCheckCallDoesNot(t *testing.T) {
 func TestExpectedErrorRepliesSkipTheSizeChecks(t *testing.T) {
 	no := false
 	errReply := errorCaller(strings.Repeat("stack frame\n", 5000))
-	results := runCalls(context.Background(), errReply, []Call{{Tool: "boom", Assert: Assert{NotError: &no}}})
+	results := callResults(context.Background(), errReply, []Call{{Tool: "boom", Assert: Assert{NotError: &no}}})
 	if !results[0].Pass {
 		t.Fatalf("an expected error with a long body passed before and must still pass: %s", results[0].Detail)
 	}
@@ -93,4 +93,25 @@ type errorCaller string
 
 func (e errorCaller) Call(context.Context, string, map[string]any) (*sdk.CallToolResult, error) {
 	return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: string(e)}}}, nil
+}
+
+func callResults(ctx context.Context, c Caller, calls []Call) []Result {
+	results, _ := runCalls(ctx, c, calls)
+	return results
+}
+
+type linkCaller struct{}
+
+func (linkCaller) Call(context.Context, string, map[string]any) (*sdk.CallToolResult, error) {
+	return &sdk.CallToolResult{Content: []sdk.Content{
+		&sdk.TextContent{Text: "see the file"},
+		&sdk.ResourceLink{URI: "file:///report.txt", Name: "report"},
+	}}, nil
+}
+
+func TestRunCallsCollectsResourceLinks(t *testing.T) {
+	_, links := runCalls(context.Background(), linkCaller{}, []Call{{Tool: "export"}})
+	if len(links) != 1 || links[0].URI != "file:///report.txt" {
+		t.Fatalf("links %v, want file:///report.txt", links)
+	}
 }

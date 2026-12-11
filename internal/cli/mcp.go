@@ -218,7 +218,9 @@ func runSpecTool(ctx context.Context, _ *sdk.CallToolRequest, in specIn) (*sdk.C
 	defer cancel()
 	defer client.Close()
 
-	out := specOut{Results: spec.Run(ctx, client, s)}
+	out := specOut{Results: spec.Run(ctx, client, s, func(ctx context.Context) (*mcpclient.Client, error) {
+		return dial(ctx, s.Server.Target(), mcpclient.Options{Headers: s.Server.Headers, SSE: s.Server.SSE})
+	})}
 	for _, r := range out.Results {
 		if r.Pass {
 			out.Passed++

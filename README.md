@@ -153,6 +153,22 @@ Every call also fails when its reply cuts text in place (such as
 data. A reply over 10,000 tokens fails too, since that is where Claude Code
 starts to warn. Set `max_tokens` on a call to change its budget.
 
+Every run also checks how the server behaves, with no spec lines needed:
+
+| Check | Fails when |
+|---|---|
+| `bad_arguments` | a tool called with a required argument missing answers with a protocol error, or succeeds, instead of returning a result with `isError`. Only tools marked read-only or non-destructive are called. |
+| `resource_links` | a `resource_link` in a call's reply does not open with `resources/read`. |
+| `stable_list` | a second connection lists different tools, or the same tools in another order. |
+| `origin` | a local HTTP server accepts a request from a foreign `Origin` instead of returning 403. Public URLs are skipped. |
+
+Turn a check off in the spec:
+
+```yaml
+checks:
+  origin: false
+```
+
 You don't have to write a spec by hand: `mctop record <target> -o spec.yaml`
 opens the interactive client and saves every tool call you make as a spec step,
 asserting the error status it observed and pinning the schema of each tool you

@@ -227,7 +227,7 @@ func notPublic(target string, needHTTPS bool) string {
 		return "the URL does not parse"
 	}
 	host := u.Hostname()
-	if isPrivateHost(host) {
+	if PrivateHost(host) {
 		return host + " is not reachable from the internet"
 	}
 	if needHTTPS && u.Scheme != "https" {
@@ -244,7 +244,7 @@ var (
 	sharedAddresses = netip.MustParsePrefix("100.64.0.0/10")
 )
 
-func isPrivateHost(host string) bool {
+func PrivateHost(host string) bool {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	if ip, err := netip.ParseAddr(host); err == nil {
 		return ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || sharedAddresses.Contains(ip)

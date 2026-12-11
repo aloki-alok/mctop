@@ -11,6 +11,7 @@ import (
 type Spec struct {
 	Server Server `yaml:"server"`
 	Expect Expect `yaml:"expect,omitempty"`
+	Checks Checks `yaml:"checks,omitempty"`
 	Calls  []Call `yaml:"calls,omitempty"`
 }
 
