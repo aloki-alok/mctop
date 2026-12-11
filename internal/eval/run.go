@@ -132,7 +132,9 @@ func runTask(ctx context.Context, srv, agent Server, model Model, task Task, run
 		offered = []ToolDef{codeToolDef(defs)}
 	}
 	if task.Reset != "" {
-		if out, err := exec.CommandContext(ctx, "sh", "-c", task.Reset).CombinedOutput(); err != nil {
+		reset := exec.CommandContext(ctx, "sh", "-c", task.Reset)
+		reset.WaitDelay = time.Second
+		if out, err := reset.CombinedOutput(); err != nil {
 			run.Failure = &Failure{Kind: Errored, Detail: fmt.Sprintf("reset: %v: %s", err, strings.TrimSpace(string(out)))}
 			return run
 		}

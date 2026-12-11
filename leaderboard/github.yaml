@@ -37,10 +37,10 @@ tasks:
         tool: issue_read
         args: {method: get, owner: aloki-alok, repo: mctop-leaderboard-sandbox, issue_number: 4}
         assert:
-          contains: '"state":"closed"'
+          contains: '"state_reason":"completed"'
   - name: comment-on-pr
     prompt: "In the GitHub repository aloki-alok/mctop-leaderboard-sandbox, leave the comment 'LGTM from the leaderboard' on pull request #5."
-    reset: "gh api repos/aloki-alok/mctop-leaderboard-sandbox/issues/5/comments --jq '.[].id' | xargs -r -I{} gh api -X DELETE repos/aloki-alok/mctop-leaderboard-sandbox/issues/comments/{}"
+    reset: "ids=$(gh api repos/aloki-alok/mctop-leaderboard-sandbox/issues/5/comments --jq '.[].id') && for id in $ids; do gh api -X DELETE repos/aloki-alok/mctop-leaderboard-sandbox/issues/comments/$id || exit 1; done"
     expect:
       tools: [add_issue_comment]
       check:

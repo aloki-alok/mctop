@@ -157,3 +157,18 @@ func TestFailedResetErrorsTheRunBeforeTheAgentActs(t *testing.T) {
 		t.Fatalf("agent took %d steps after a failed reset", run.Steps)
 	}
 }
+
+func TestCancelledResetDoesNotWaitForItsChildren(t *testing.T) {
+	task := bookTask
+	task.Reset = "sleep 10 | cat"
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	run := RunTask(ctx, connectBookingServer(t, true), bookingAgent(), task, 0)
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("reset held the run for %s after its context ended", took)
+	}
+	if run.Failure == nil || run.Failure.Kind != Errored {
+		t.Fatalf("run = %+v, want an error", run.Failure)
+	}
+}
