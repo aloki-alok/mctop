@@ -90,3 +90,45 @@ func TestResultSizeOverWhatClaudeCodeHonors(t *testing.T) {
 		t.Fatalf("500,000 is allowed, got %v", got)
 	}
 }
+
+func TestSchemaEdgeCasesFromReview(t *testing.T) {
+	cases := []struct {
+		name   string
+		schema map[string]any
+		want   string
+	}{
+		{"ECMA lookahead pattern from zod", map[string]any{"type": "object", "properties": map[string]any{"h": map[string]any{"type": "string", "description": "host", "pattern": `^(?=.{1,253}\.?$)[a-z]+$`}}}, ""},
+		{"backreference pattern", map[string]any{"type": "object", "properties": map[string]any{"h": map[string]any{"type": "string", "description": "pair", "pattern": `(a)\1`}}}, ""},
+		{"relative ref to an $id in $defs", map[string]any{"type": "object", "properties": map[string]any{"a": map[string]any{"$ref": "item.json", "description": "a"}}, "$defs": map[string]any{"i": map[string]any{"$id": "item.json", "type": "string"}}}, ""},
+		{"unknown $schema dialect", map[string]any{"$schema": "http://example.com/custom", "type": "object"}, "invalid-schema"},
+		{"bad $id", map[string]any{"$id": "::::", "type": "object"}, "invalid-schema"},
+	}
+	for _, c := range cases {
+		tool := goodTool("a")
+		tool.InputSchema = c.schema
+		got := rulesFor(lintOne(tool), "a")
+		if c.want == "" && len(got) != 0 {
+			t.Errorf("%s: findings %v, want none", c.name, got)
+		}
+		if c.want != "" && (len(got) != 1 || got[0] != c.want) {
+			t.Errorf("%s: findings %v, want only %s", c.name, got, c.want)
+		}
+	}
+}
+
+func TestABooleanOutputSchemaIsValid(t *testing.T) {
+	tool := goodTool("a")
+	tool.OutputSchema = true
+	if got := rulesFor(lintOne(tool), "a"); len(got) != 0 {
+		t.Fatalf("findings %v, want none", got)
+	}
+}
+
+func TestBrokenInputSchemasWeighMoreThanOutputSchemas(t *testing.T) {
+	in, out := goodTool("a"), goodTool("a")
+	in.InputSchema = map[string]any{"type": "objekt"}
+	out.OutputSchema = map[string]any{"type": "objekt"}
+	if lintOne(in).Score >= lintOne(out).Score {
+		t.Fatalf("broken input scores %d, broken output %d; input should cost more", lintOne(in).Score, lintOne(out).Score)
+	}
+}

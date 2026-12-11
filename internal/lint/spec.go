@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -29,7 +30,7 @@ func specServerFindings(s Server) []Finding {
 	if s.Logging {
 		fs = append(fs, Finding{Rule: "deprecated-logging", Severity: Low,
 			Message: "the server advertises MCP logging, which 2026-07-28 deprecates",
-			Fix:     "drop the logging capability and send diagnostics to stderr or a tracing backend"})
+			Fix:     "drop the logging capability (go-sdk advertises it unless ServerOptions.Capabilities is set) and send diagnostics to stderr"})
 	}
 	if s.SSE {
 		fs = append(fs, Finding{Rule: "sse-transport", Severity: Medium,
@@ -81,22 +82,68 @@ func schemaProblem(schema any) (rule, detail string) {
 	if err != nil {
 		return "invalid-schema", "is not JSON"
 	}
+	fields, _ := doc.(map[string]any)
+	if dialect, ok := fields["$schema"].(string); ok && !knownDialect(dialect) {
+		return "invalid-schema", fmt.Sprintf("names a $schema dialect clients do not know: %s", dialect)
+	}
+	_, err = compileSchema(doc)
+	var invalid *jsonschema.SchemaValidationError
+	switch {
+	case err == nil:
+		return "", ""
+	case errors.As(err, &invalid):
+		return "invalid-schema", "is not valid JSON Schema 2020-12" + firstCause(invalid.Err)
+	case isMissingRef(err):
+		return "unresolved-ref", "has a $ref that does not resolve"
+	default:
+		return "invalid-schema", "is not a usable schema: " + err.Error()
+	}
+}
+
+const schemaURL = "https://mctop.invalid/schema.json"
+
+var dialects = []string{
+	"json-schema.org/draft-04/schema",
+	"json-schema.org/draft-06/schema",
+	"json-schema.org/draft-07/schema",
+	"json-schema.org/draft/2019-09/schema",
+	"json-schema.org/draft/2020-12/schema",
+}
+
+func knownDialect(url string) bool {
+	url = strings.TrimSuffix(url, "#")
+	url = strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "http://")
+	return slices.Contains(dialects, url)
+}
+
+func compileSchema(doc any) (*jsonschema.Schema, error) {
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
 	c.UseLoader(jsonschema.SchemeURLLoader{})
-	const url = "mctop:schema.json"
-	if err := c.AddResource(url, doc); err != nil {
-		return "invalid-schema", "does not parse as a schema"
+	c.UseRegexpEngine(ecmaTolerant)
+	if err := c.AddResource(schemaURL, doc); err != nil {
+		return nil, err
 	}
-	_, err = c.Compile(url)
-	if err == nil {
-		return "", ""
+	return c.Compile(schemaURL)
+}
+
+func isMissingRef(err error) bool {
+	var pointer *jsonschema.JSONPointerNotFoundError
+	var anchor *jsonschema.AnchorNotFoundError
+	var load *jsonschema.LoadURLError
+	return errors.As(err, &pointer) || errors.As(err, &anchor) || errors.As(err, &load)
+}
+
+type anyString string
+
+func (s anyString) String() string          { return string(s) }
+func (s anyString) MatchString(string) bool { return true }
+
+func ecmaTolerant(pattern string) (jsonschema.Regexp, error) {
+	if re, err := regexp.Compile(pattern); err == nil {
+		return re, nil
 	}
-	var invalid *jsonschema.SchemaValidationError
-	if !errors.As(err, &invalid) {
-		return "unresolved-ref", "has a $ref that does not resolve"
-	}
-	return "invalid-schema", "is not valid JSON Schema 2020-12" + firstCause(invalid.Err)
+	return anyString(pattern), nil
 }
 
 func firstCause(err error) string {

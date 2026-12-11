@@ -107,7 +107,7 @@ func MCP(version string) int {
 }
 
 func newMCPServer(version string) *sdk.Server {
-	srv := sdk.NewServer(&sdk.Implementation{Name: "mctop", Version: version}, nil)
+	srv := sdk.NewServer(&sdk.Implementation{Name: "mctop", Version: version}, &sdk.ServerOptions{Capabilities: &sdk.ServerCapabilities{}})
 	open := true
 	notes := func(title string) *sdk.ToolAnnotations {
 		return &sdk.ToolAnnotations{Title: title, OpenWorldHint: &open}
