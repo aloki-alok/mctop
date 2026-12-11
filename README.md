@@ -157,10 +157,10 @@ Every run also checks how the server behaves, with no spec lines needed:
 
 | Check | Fails when |
 |---|---|
-| `bad_arguments` | a tool called with a required argument missing answers with a protocol error, or succeeds, instead of returning a result with `isError`. Only tools marked read-only or non-destructive are called. |
+| `bad_arguments` | a tool called with a required argument missing answers with a protocol error, or succeeds, instead of returning a result with `isError`. Only tools marked read-only are called, and only when a required argument has no default. |
 | `resource_links` | a `resource_link` in a call's reply does not open with `resources/read`. |
 | `stable_list` | a second connection lists different tools, or the same tools in another order. |
-| `origin` | a local HTTP server accepts a request from a foreign `Origin` instead of returning 403. Public URLs are skipped. |
+| `origin` | a local Streamable HTTP server accepts a request from a foreign `Origin` instead of returning 403. Public URLs, HTTP+SSE servers and servers that ask for a login first are skipped. |
 
 Turn a check off in the spec:
 

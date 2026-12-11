@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/aloki-alok/mctop/mcpclient"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -36,39 +37,59 @@ func Run(ctx context.Context, c *mcpclient.Client, s *Spec, reconnect Reconnect)
 	var results []Result
 	results = append(results, checkTools(ctx, c, s.Expect.Tools)...)
 	results = append(results, checkSchemas(ctx, c, s.Expect.Schemas)...)
+	before := frozenList{}
+	before.tools, before.err = c.Tools(ctx)
 	calls, links := runCalls(ctx, c, s.Calls)
 	results = append(results, calls...)
-	return append(results, behaviorChecks(ctx, c, s, links, reconnect)...)
+	return append(results, behaviorChecks(ctx, c, s, links, before, reconnect)...)
 }
 
-func behaviorChecks(ctx context.Context, c *mcpclient.Client, s *Spec, links []*sdk.ResourceLink, reconnect Reconnect) []Result {
+const checkTimeout = time.Minute
+
+func behaviorChecks(ctx context.Context, c *mcpclient.Client, s *Spec, links []*sdk.ResourceLink, before frozenList, reconnect Reconnect) []Result {
 	var results []Result
+	own := func(check func(context.Context)) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), checkTimeout)
+		defer cancel()
+		check(ctx)
+	}
 	if s.Checks.on(s.Checks.BadArguments) {
-		results = append(results, checkBadArguments(ctx, c))
+		own(func(ctx context.Context) { results = append(results, checkBadArguments(ctx, c)) })
 	}
 	if s.Checks.on(s.Checks.ResourceLinks) {
-		if r := checkResourceLinks(ctx, c, links); r != nil {
-			results = append(results, *r)
-		}
+		own(func(ctx context.Context) {
+			if r := checkResourceLinks(ctx, c, links); r != nil {
+				results = append(results, *r)
+			}
+		})
 	}
-	if s.Checks.on(s.Checks.StableList) {
-		results = append(results, stableAcrossConnections(ctx, c, reconnect))
+	if s.Checks.on(s.Checks.StableList) && reconnect != nil {
+		own(func(ctx context.Context) { results = append(results, stableAcrossConnections(ctx, before, reconnect)) })
 	}
 	if s.Checks.on(s.Checks.Origin) {
-		if r := checkOrigin(ctx, s.Server.URL, s.Server.Headers); r != nil {
-			results = append(results, *r)
-		}
+		own(func(ctx context.Context) {
+			if r := checkOrigin(ctx, s.Server.URL, s.Server.Headers, s.Server.SSE); r != nil {
+				results = append(results, *r)
+			}
+		})
 	}
 	return results
 }
 
-func stableAcrossConnections(ctx context.Context, c *mcpclient.Client, reconnect Reconnect) Result {
+type frozenList struct {
+	tools []*sdk.Tool
+	err   error
+}
+
+func (f frozenList) Tools(context.Context) ([]*sdk.Tool, error) { return f.tools, f.err }
+
+func stableAcrossConnections(ctx context.Context, before frozenList, reconnect Reconnect) Result {
 	second, err := reconnect(ctx)
 	if err != nil {
 		return Result{Name: "tool list is the same on a second connection", Detail: "second connection: " + err.Error()}
 	}
 	defer second.Close()
-	return checkStableList(ctx, c, second)
+	return checkStableList(ctx, before, second)
 }
 
 func runCalls(ctx context.Context, c Caller, calls []Call) ([]Result, []*sdk.ResourceLink) {
