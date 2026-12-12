@@ -27,7 +27,7 @@ type callResultMsg struct {
 	output  string
 	err     error
 	elapsed string
-	doc     bool
+	format  string
 }
 
 func (m model) openForm(tool *sdk.Tool) model {
@@ -162,7 +162,7 @@ func (m model) readResource(uri string) tea.Cmd {
 		if err != nil {
 			return callResultMsg{err: err, elapsed: elapsed}
 		}
-		return callResultMsg{output: mcpclient.RenderResource(res), elapsed: elapsed, doc: true}
+		return callResultMsg{output: mcpclient.RenderResource(res), elapsed: elapsed, format: resourceFormat(res)}
 	}
 }
 
@@ -177,7 +177,7 @@ func (m model) getPrompt(name string, args map[string]string) tea.Cmd {
 		if err != nil {
 			return callResultMsg{err: err, elapsed: elapsed}
 		}
-		return callResultMsg{output: mcpclient.RenderPrompt(res), elapsed: elapsed, doc: true}
+		return callResultMsg{output: mcpclient.RenderPrompt(res), elapsed: elapsed, format: "markdown"}
 	}
 }
 
@@ -186,6 +186,10 @@ func collectArgs(inputs []formInput) map[string]any {
 	for _, fi := range inputs {
 		raw := strings.TrimSpace(fi.input.Value())
 		if raw == "" {
+			continue
+		}
+		if fi.arg.takesText() {
+			args[fi.arg.Name] = raw
 			continue
 		}
 		var v any
@@ -285,7 +289,7 @@ func (m model) updateResult(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Batch(m.lastCmd, m.spin.Tick)
 		}
 	case "t":
-		if m.outputIsJSON() || m.doc {
+		if m.outputIsJSON() || m.format != "" {
 			m.jsonView = !m.jsonView
 			m.rowOpen = false
 			off := m.vp.YOffset
@@ -407,11 +411,11 @@ func (m model) formBody() string {
 		if pad < 1 {
 			pad = 1
 		}
-		b.WriteString(pointer + styled + strings.Repeat(" ", pad) + fi.input.View())
-		if fi.arg.Type != "" {
-			b.WriteString("  " + dim.Render(fi.arg.Type))
+		b.WriteString(pointer + styled + strings.Repeat(" ", pad) + fi.input.View() + "\n")
+		if fi.arg.Desc != "" {
+			b.WriteString("  " + strings.Repeat(" ", len([]rune(plain))+pad) + dim.Render(fi.arg.Desc) + "\n")
 		}
-		b.WriteString("\n\n")
+		b.WriteString("\n")
 	}
 	if m.formMsg != "" {
 		b.WriteString(bad.Render(m.formMsg) + "\n\n")
@@ -446,8 +450,8 @@ func (m model) renderOutput() string {
 	}
 	v, err := decodeOrdered(m.output)
 	if err != nil {
-		if m.doc && !m.jsonView {
-			return renderMarkdown(m.output, w-2)
+		if m.format != "" && !m.jsonView {
+			return renderDoc(m.output, m.format, w-2)
 		}
 		return wrapPlain(m.output, w)
 	}
@@ -543,7 +547,7 @@ func (m model) viewResult() string {
 		keys = append(keys, "e", "edit")
 	}
 	switch {
-	case m.doc && !m.outputIsJSON():
+	case m.format != "" && !m.outputIsJSON():
 		to := "raw"
 		if m.jsonView {
 			to = "rendered"
@@ -552,7 +556,7 @@ func (m model) viewResult() string {
 	case m.outputIsJSON():
 		to := "json"
 		if m.jsonView {
-			to = "insight"
+			to = "readable"
 		}
 		keys = append(keys, "t", to)
 	}

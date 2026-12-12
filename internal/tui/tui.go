@@ -101,7 +101,7 @@ type model struct {
 	resultErr   error
 	elapsed     string
 	jsonView    bool
-	doc         bool
+	format      string
 	rows        []*object
 	rowEnvelope *object
 	rowsKey     string
@@ -122,6 +122,7 @@ func (m model) dispatch(title string, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 }
 
 func New(ctx context.Context, server string, client *mcpclient.Client, tools []*sdk.Tool, resources []*sdk.Resource, prompts []*sdk.Prompt, onCall CallHook) tea.Model {
+	markdownStyle()
 	return model{ctx: ctx, server: server, client: client, tools: tools, resources: resources, prompts: prompts, onCall: onCall, vim: config.Load().Vim, vp: viewport.New(0, 0), traceVP: viewport.New(0, 0), spin: newSpinner()}
 }
 
@@ -140,7 +141,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.running = false
 		m.output, m.resultErr, m.elapsed = msg.output, msg.err, msg.elapsed
 		m.jsonView = false
-		m.doc = msg.doc
+		m.format = msg.format
 		m.rows, m.rowEnvelope, m.rowsKey, m.rowCursor, m.rowOpen = nil, nil, "", 0, false
 		if msg.err == nil && len(msg.output) <= maxPrettyBytes {
 			if v, e := decodeOrdered(msg.output); e == nil {
@@ -414,7 +415,7 @@ func (m model) helpView() string {
 		{"tab / shift+tab", "next / previous section"},
 		{"/", "search the current list"},
 		{"r", "re-run a result"},
-		{"t", "toggle insight / JSON result"},
+		{"t", "switch between the readable view and the raw text"},
 		{"y", "copy the result to the clipboard"},
 		{"e", "edit a call's arguments"},
 		{"V", "turn vim motions on or off"},
@@ -562,6 +563,9 @@ func (m model) itemLabel(s section, i int) string {
 	case secTools:
 		return m.tools[i].Name
 	case secResources:
+		if r := m.resources[i]; r.Name != "" {
+			return r.Name
+		}
 		return m.resources[i].URI
 	default:
 		return m.prompts[i].Name
@@ -598,6 +602,9 @@ func (m model) detail(s section, i int) string {
 	case secResources:
 		r := m.resources[i]
 		head := fg.Render(r.URI)
+		if r.Name != "" {
+			head = fg.Render(r.Name) + "\n" + dim.Render(r.URI)
+		}
 		if r.MIMEType != "" {
 			head += "\n" + dim.Render(r.MIMEType)
 		}
