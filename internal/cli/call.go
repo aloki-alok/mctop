@@ -104,24 +104,33 @@ func textByType(args map[string]any, pairs []string, tool *sdk.Tool) map[string]
 	props, _ := schema["properties"].(map[string]any)
 	for _, pair := range pairs {
 		key, raw, _ := strings.Cut(pair, "=")
-		if p, ok := props[key].(map[string]any); ok && textOnly(p["type"]) {
+		if p, ok := props[key].(map[string]any); ok && textOnly(p) {
 			args[key] = raw
 		}
 	}
 	return args
 }
 
-func textOnly(t any) bool {
-	switch v := t.(type) {
+func textOnly(p map[string]any) bool {
+	var types []any
+	switch v := p["type"].(type) {
 	case string:
-		return v == "string"
+		types = []any{v}
 	case []any:
-		for _, e := range v {
-			if e != "string" && e != "null" {
-				return false
+		types = v
+	}
+	for _, k := range []string{"anyOf", "oneOf"} {
+		alts, _ := p[k].([]any)
+		for _, alt := range alts {
+			if m, ok := alt.(map[string]any); ok {
+				types = append(types, m["type"])
 			}
 		}
-		return len(v) > 0
 	}
-	return false
+	for _, t := range types {
+		if t != "string" && t != "null" {
+			return false
+		}
+	}
+	return len(types) > 0
 }

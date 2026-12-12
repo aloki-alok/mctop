@@ -46,6 +46,10 @@ func TestTypeNameReadsUnionTypes(t *testing.T) {
 		{[]any{"integer", "string"}, "integer or string"},
 		{nil, ""},
 	}
+	anyOf := map[string]any{"anyOf": []any{map[string]any{"type": "string"}, map[string]any{"type": "null"}}}
+	if got := schemaType(anyOf); got != "string or null" {
+		t.Errorf("schemaType(anyOf string|null) = %q, want %q", got, "string or null")
+	}
 	for _, c := range cases {
 		if got := typeName(c.in); got != c.want {
 			t.Errorf("typeName(%v) = %q, want %q", c.in, got, c.want)
@@ -62,6 +66,9 @@ func TestFormShowsDescriptionsAndWhereToType(t *testing.T) {
 	body := stripANSI(m.formBody())
 	if !strings.Contains(body, "the text to echo back") {
 		t.Errorf("form hides the argument description:\n%s", body)
+	}
+	if got := (Arg{Type: "integer"}).hint(); got != "type an integer" {
+		t.Errorf("integer hint = %q", got)
 	}
 	if !strings.Contains(body, "type a string") {
 		t.Errorf("an empty field should say what to type:\n%s", body)

@@ -26,6 +26,8 @@ func (a Arg) hint() string {
 		return "default " + a.Default
 	case a.Format != "":
 		return a.Format
+	case a.Type != "" && strings.ContainsRune("aeiou", rune(a.Type[0])):
+		return "type an " + a.Type
 	case a.Type != "":
 		return "type a " + a.Type
 	default:
@@ -65,7 +67,7 @@ func toolArgs(t *sdk.Tool) []Arg {
 		p, _ := props[name].(map[string]any)
 		args = append(args, Arg{
 			Name:     name,
-			Type:     typeName(p["type"]),
+			Type:     schemaType(p),
 			Desc:     asString(p["description"]),
 			Required: required[name],
 			Enum:     asStrings(p["enum"]),
@@ -87,6 +89,25 @@ func promptArgs(p *sdk.Prompt) []Arg {
 		})
 	}
 	return args
+}
+
+func schemaType(p map[string]any) string {
+	if p["type"] != nil {
+		return typeName(p["type"])
+	}
+	for _, k := range []string{"anyOf", "oneOf"} {
+		alts, _ := p[k].([]any)
+		var names []string
+		for _, alt := range alts {
+			if m, ok := alt.(map[string]any); ok && m["type"] != nil {
+				names = append(names, typeName(m["type"]))
+			}
+		}
+		if len(names) > 0 {
+			return strings.Join(names, " or ")
+		}
+	}
+	return ""
 }
 
 func typeName(v any) string {
