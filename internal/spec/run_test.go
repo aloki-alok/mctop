@@ -115,3 +115,18 @@ func TestRunCallsCollectsResourceLinks(t *testing.T) {
 		t.Fatalf("links %v, want file:///report.txt", links)
 	}
 }
+
+type imageCaller int
+
+func (n imageCaller) Call(context.Context, string, map[string]any) (*sdk.CallToolResult, error) {
+	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.ImageContent{MIMEType: "image/png", Data: make([]byte, int(n))}}}, nil
+}
+
+func TestTokenBudgetCountsBinaryContentAtItsSentSize(t *testing.T) {
+	if r := callResults(context.Background(), imageCaller(40_000), []Call{{Tool: "screenshot"}})[0]; r.Pass {
+		t.Fatal("a 40 KB image is about 13,000 tokens of base64 and must fail the default budget")
+	}
+	if r := callResults(context.Background(), imageCaller(3_000), []Call{{Tool: "icon"}})[0]; !r.Pass {
+		t.Fatalf("a 3 KB image fits the budget: %s", r.Detail)
+	}
+}

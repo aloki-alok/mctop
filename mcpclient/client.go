@@ -267,22 +267,19 @@ func collect[T any](items iter.Seq2[T, error]) ([]T, error) {
 
 // Call invokes a tool by name with JSON-able arguments and returns the result.
 func (c *Client) Call(ctx context.Context, name string, args map[string]any) (*sdk.CallToolResult, error) {
-	if args == nil {
-		args = map[string]any{}
-	}
-	return c.sess.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: args})
+	return c.CallWithProgress(ctx, name, args, nil)
 }
 
 func (c *Client) CallWithProgress(ctx context.Context, name string, args map[string]any, onProgress func(Progress)) (*sdk.CallToolResult, error) {
-	if onProgress == nil {
-		return c.Call(ctx, name, args)
-	}
 	if args == nil {
 		args = map[string]any{}
 	}
+	params := &sdk.CallToolParams{Name: name, Arguments: args}
+	if onProgress == nil {
+		return c.sess.CallTool(ctx, params)
+	}
 	token := c.progress.add(onProgress)
 	defer c.progress.remove(token)
-	params := &sdk.CallToolParams{Name: name, Arguments: args}
 	params.SetProgressToken(token)
 	return c.sess.CallTool(ctx, params)
 }
@@ -382,9 +379,12 @@ func RenderContent(content []sdk.Content) string {
 				b.WriteString(" " + v.MIMEType)
 			}
 		case *sdk.EmbeddedResource:
-			if r := v.Resource; r != nil && r.Text != "" {
+			switch r := v.Resource; {
+			case r == nil:
+				b.WriteString("[resource]")
+			case r.Blob == nil:
 				b.WriteString(r.Text)
-			} else if r != nil {
+			default:
 				fmt.Fprintf(&b, "[resource %s, %d bytes of %s]", r.URI, len(r.Blob), r.MIMEType)
 			}
 		default:
