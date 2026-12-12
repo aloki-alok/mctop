@@ -75,6 +75,26 @@ fi
 install -m 0755 "${tmp}/mctop" "${dir}/mctop"
 
 echo "install: $("${dir}/mctop" version) installed to ${dir}/mctop"
+
+completion() {
+	mkdir -p "$(dirname "$2")" 2>/dev/null && "${dir}/mctop" completion "$1" >"$2" 2>/dev/null && echo "install: $1 completions in $2"
+}
+if [ -z "${MCTOP_NO_COMPLETIONS:-}" ] && "${dir}/mctop" completion bash >/dev/null 2>&1; then
+	if command -v bash >/dev/null 2>&1; then
+		completion bash "${XDG_DATA_HOME:-${HOME}/.local/share}/bash-completion/completions/mctop"
+	fi
+	if command -v fish >/dev/null 2>&1; then
+		completion fish "${XDG_CONFIG_HOME:-${HOME}/.config}/fish/completions/mctop.fish"
+	fi
+	if command -v zsh >/dev/null 2>&1; then
+		zdir=$(zsh -ic 'for d in $fpath; do [[ -w $d && ( $d == $HOME/* || $d == */site-functions ) ]] && { print -r -- $d; break; }; done' </dev/null 2>/dev/null | tail -n 1)
+		if [ -n "$zdir" ] && [ -d "$zdir" ]; then
+			completion zsh "${zdir}/_mctop"
+		else
+			echo "install: for zsh completions, run: mctop completion zsh > ~/.zfunc/_mctop, and add fpath+=~/.zfunc before compinit in ~/.zshrc"
+		fi
+	fi
+fi
 case ":${PATH}:" in
 	*":${dir}:"*) ;;
 	*) echo "install: add ${dir} to your PATH to run mctop" ;;
