@@ -2,6 +2,11 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.22.4 (2026-12-12)
+
+- Tab completion for bash, zsh and fish: `mctop completion <shell>`. Thanks to @flaviomartil for the first outside contribution (#92).
+- The installer and Homebrew set completion up for you. The installer only adds files where each shell already looks, and never edits your shell config. Set `MCTOP_NO_COMPLETIONS=1` to skip it.
+
 ## v0.22.3 (2026-12-12)
 
 - Tools that take no arguments work. Servers built on the TypeScript SDK used to reject the call with "expected record, received null".
