@@ -556,7 +556,7 @@ func (m model) viewResult() string {
 	case m.outputIsJSON():
 		to := "json"
 		if m.jsonView {
-			to = "insight"
+			to = "readable"
 		}
 		keys = append(keys, "t", to)
 	}
