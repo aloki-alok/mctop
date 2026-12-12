@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/aloki-alok/mctop/internal/eval"
 	"github.com/aloki-alok/mctop/internal/fix"
 	"github.com/aloki-alok/mctop/internal/lint"
+	"github.com/aloki-alok/mctop/internal/oauth"
 	"github.com/aloki-alok/mctop/internal/spec"
 	"github.com/aloki-alok/mctop/mcpclient"
 )
@@ -116,6 +118,8 @@ func newMCPServer(version string) *sdk.Server {
 		Description: "Connect to an MCP server and list its tools, resources and prompts, with the server name and protocol version."}, inspectTool)
 	sdk.AddTool(srv, &sdk.Tool{Name: "lint", Annotations: notes("Lint an MCP server for agents"),
 		Description: "Score an MCP server's tool list out of 100 for how well agents can use it, with the token cost per agent turn and each finding's tool and fix. Needs no model or API key."}, lintTool)
+	sdk.AddTool(srv, &sdk.Tool{Name: "check_auth", Annotations: notes("Check an MCP server's sign-in"),
+		Description: "Read an OAuth-protected MCP server's sign-in metadata and return each check a client needs: registration (DCR or client ID metadata documents), PKCE, HTTPS endpoints, refresh tokens, RFC 9207 iss, and whether claude.ai can sign in. Each check has pass, warn or fail and a fix. Never registers a client or signs in."}, checkAuthTool)
 	sdk.AddTool(srv, &sdk.Tool{Name: "call_tool", Annotations: notes("Call a tool on an MCP server"),
 		Description: "Call one tool on an MCP server with arguments and return its text and structured result, and whether it reported an error."}, callTool)
 	sdk.AddTool(srv, &sdk.Tool{Name: "run_spec", Annotations: notes("Run an MCP contract"),
@@ -189,6 +193,23 @@ func lintTool(ctx context.Context, _ *sdk.CallToolRequest, in targetIn) (*sdk.Ca
 	}
 	name, _ := client.Server()
 	return nil, lintOut{Server: name, Report: lint.Lint(lint.Server{ProtocolVersion: client.ProtocolVersion(), Logging: client.HasLogging(), SSE: in.SSE, Tools: tools})}, nil
+}
+
+type authIn struct {
+	URL string `json:"url" jsonschema:"the MCP server's http(s) URL"`
+}
+
+func checkAuthTool(ctx context.Context, _ *sdk.CallToolRequest, in authIn) (*sdk.CallToolResult, oauth.Report, error) {
+	if !isHTTP(in.URL) {
+		return nil, oauth.Report{}, fmt.Errorf("url must start with http:// or https://")
+	}
+	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	d, err := oauth.Discover(ctx, in.URL, &http.Client{Timeout: dialTimeout})
+	if err != nil {
+		return nil, oauth.Report{}, err
+	}
+	return nil, oauth.Readiness(d), nil
 }
 
 func callTool(ctx context.Context, _ *sdk.CallToolRequest, in callIn) (*sdk.CallToolResult, callOut, error) {

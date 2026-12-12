@@ -2,6 +2,13 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## Unreleased
+
+- `mctop auth <url>` shows whether clients can register and sign in to an OAuth server: dynamic registration, client ID metadata documents, PKCE, HTTPS endpoints, refresh tokens, RFC 9207 `iss`, and a claude.ai verdict from Claude's published requirements.
+- `mctop login` works on servers whose sign-in metadata sits under the MCP path or whose issuer has a path, and on servers that use the 2025-03-26 origin rule.
+- `mctop login` rejects a code with a missing or wrong RFC 9207 `iss`.
+- The terminal UI uses the mctop.org colors, in dark and light terminals.
+
 ## v0.21.0 (2026-12-11)
 
 - `mctop clients <target>` shows which MCP clients a server works in: Claude Code, claude.ai, the Messages API, VS Code, Cursor, Codex, ChatGPT, Gemini CLI, Windsurf, Zed and Goose. Each line is works, the limit it breaks with a fix, or unknown when the client publishes no limit. Every limit links its source.
