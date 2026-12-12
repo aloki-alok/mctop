@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest something mctop should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that mctop makes hard or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want
+      description: The command or behavior you have in mind.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried
+      description: mctop is a client, not a gateway, a scaffolder or a security scanner. The non-goals are in DESIGN.md.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to open the pull request for this.

@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/aloki-alok/mctop/discussions
+    about: Questions, show and tell, and ideas that are not yet a feature request.
+  - name: Report a security problem
+    url: https://github.com/aloki-alok/mctop/security/advisories/new
+    about: Report a vulnerability privately. Do not open a public issue.
+  - name: Read the docs
+    url: https://mctop.org/docs/
+    about: Every command, with examples.
