@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -100,6 +101,12 @@ func TestDiscoverFallsBackToTheServerOriginAsAuthServer(t *testing.T) {
 	}
 	if d.PRM != nil || !d.Legacy || d.AS == nil || d.Issuer != s.URL {
 		t.Fatalf("origin fallback not used: %+v", d)
+	}
+}
+
+func TestDiscoverRefusesPlainHTTPMetadataOffLoopback(t *testing.T) {
+	if _, err := fetchPRM(context.Background(), http.DefaultClient, "http://169.254.169.254/latest/meta-data"); err == nil || !strings.Contains(err.Error(), "https") {
+		t.Fatalf("want an https error, got %v", err)
 	}
 }
 

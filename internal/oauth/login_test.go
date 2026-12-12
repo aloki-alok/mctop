@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func fakeProvider(t *testing.T, sendIss string) *httptest.Server {
+func fakeProvider(t *testing.T, sendIss, resource string) *httptest.Server {
 	t.Helper()
 	var base string
 	writeJSON := func(w http.ResponseWriter, v any) {
@@ -24,7 +24,11 @@ func fakeProvider(t *testing.T, sendIss string) *httptest.Server {
 		w.WriteHeader(http.StatusUnauthorized)
 	})
 	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]any{"resource": base + "/mcp", "authorization_servers": []string{base}, "scopes_supported": []string{"read"}})
+		res := base + "/mcp"
+		if resource != "" {
+			res = resource
+		}
+		writeJSON(w, map[string]any{"resource": res, "authorization_servers": []string{base}, "scopes_supported": []string{"read"}})
 	})
 	mux.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{
@@ -59,9 +63,9 @@ func fakeProvider(t *testing.T, sendIss string) *httptest.Server {
 	return s
 }
 
-func loginWithFakeBrowser(t *testing.T, sendIss string) (*Creds, error) {
+func loginWithFakeBrowser(t *testing.T, sendIss string, resource ...string) (*Creds, error) {
 	t.Helper()
-	s := fakeProvider(t, sendIss)
+	s := fakeProvider(t, sendIss, strings.Join(resource, ""))
 	prev := openBrowser
 	openBrowser = func(u string) {
 		go func() {
@@ -83,6 +87,12 @@ func TestLoginWithMatchingIssuer(t *testing.T) {
 	}
 	if creds.Token.AccessToken != "tok" || creds.ClientID != "c1" || !strings.HasSuffix(creds.Resource, "/mcp") {
 		t.Fatalf("unexpected creds: %+v", creds)
+	}
+}
+
+func TestLoginRefusesATokenForAnotherResource(t *testing.T) {
+	if _, err := loginWithFakeBrowser(t, "BASE", "https://victim.example.com/api"); err == nil || !strings.Contains(err.Error(), "victim.example.com") {
+		t.Fatalf("want a resource mismatch error, got %v", err)
 	}
 }
 

@@ -25,6 +25,10 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 	meta := d.AS
 	resource, scopes := server, strings.Fields(d.ChallengeScope)
 	if d.PRM != nil {
+		origin, _ := originOf(server)
+		if d.PRM.Resource != server && d.PRM.Resource != origin {
+			return nil, fmt.Errorf("the server's metadata asks for a token for %q, not for %q; refusing to log in", d.PRM.Resource, server)
+		}
 		resource = d.PRM.Resource
 		if len(scopes) == 0 {
 			scopes = d.PRM.ScopesSupported
