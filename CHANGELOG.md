@@ -2,7 +2,7 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
-## Unreleased
+## v0.22.0 (2026-12-12)
 
 - `mctop auth <url>` shows whether clients can register and sign in to an OAuth server: dynamic registration, client ID metadata documents, PKCE, HTTPS endpoints, refresh tokens, RFC 9207 `iss`, and a claude.ai verdict from Claude's published requirements.
 - `mctop login` works on servers whose sign-in metadata sits under the MCP path or whose issuer has a path, and on servers that use the 2025-03-26 origin rule.
