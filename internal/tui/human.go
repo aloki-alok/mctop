@@ -162,7 +162,7 @@ func formatField(key string, v any) string {
 		if x {
 			return good.Render("✓ yes")
 		}
-		return bad.Render("✗") + fg.Render(" no")
+		return dim.Render("✗ no")
 	case json.Number:
 		return jNum.Render(humanNumber(x))
 	case string:

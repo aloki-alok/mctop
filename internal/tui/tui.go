@@ -43,7 +43,7 @@ var (
 	colSubtle  = lipgloss.AdaptiveColor{Light: "#425e91", Dark: "#9aa6c0"}
 	colMuted   = lipgloss.AdaptiveColor{Light: "#5f749c", Dark: "#7c88a5"}
 	colAccent  = lipgloss.AdaptiveColor{Light: "#a8470f", Dark: "#df6a22"}
-	colGood    = lipgloss.AdaptiveColor{Light: "#1d3f7c", Dark: "#9cb7ec"}
+	colGood    = lipgloss.AdaptiveColor{Light: "#2f63c0", Dark: "#9cb7ec"}
 	colBad     = lipgloss.AdaptiveColor{Light: "#a8470f", Dark: "#f0874a"}
 	colWarn    = lipgloss.AdaptiveColor{Light: "#8a5a12", Dark: "#f2b27a"}
 	colOverlay = lipgloss.AdaptiveColor{Light: "#dde3ee", Dark: "#1d2b4d"}
@@ -549,7 +549,7 @@ func (m model) itemRows(maxRows int) []string {
 	for off, idx := range slice {
 		label := truncate(m.itemLabel(m.section, idx), labelW)
 		if top+off == m.cursor {
-			rows = append(rows, selRow.Width(labelW + 2).Render("  "+label))
+			rows = append(rows, selRow.Width(labelW+2).Render("› "+label))
 		} else {
 			rows = append(rows, subtle.Render("  "+label))
 		}

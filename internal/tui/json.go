@@ -14,7 +14,7 @@ import (
 
 var (
 	jNum = warn
-	jLit = good
+	jLit = accent
 
 	reStr = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
 	reLit = regexp.MustCompile(`\b(?:true|false|null)\b`)
