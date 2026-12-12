@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/aloki-alok/mctop/mcpclient"
 )
 
@@ -38,6 +40,16 @@ func Call(args []string) int {
 		return 1
 	}
 	defer client.Close()
+
+	if len(rest) > 2 && rest[2] != "--json" {
+		if tools, err := client.Tools(ctx); err == nil {
+			for _, t := range tools {
+				if t.Name == tool {
+					toolArgs = textByType(toolArgs, rest[2:], t)
+				}
+			}
+		}
+	}
 
 	res, err := client.Call(ctx, tool, toolArgs)
 	if err != nil {
@@ -82,4 +94,34 @@ func parseToolArgs(args []string) (map[string]any, error) {
 		m[key] = val
 	}
 	return m, nil
+}
+
+func textByType(args map[string]any, pairs []string, tool *sdk.Tool) map[string]any {
+	if len(pairs) > 0 && pairs[0] == "--json" {
+		return args
+	}
+	schema, _ := tool.InputSchema.(map[string]any)
+	props, _ := schema["properties"].(map[string]any)
+	for _, pair := range pairs {
+		key, raw, _ := strings.Cut(pair, "=")
+		if p, ok := props[key].(map[string]any); ok && textOnly(p["type"]) {
+			args[key] = raw
+		}
+	}
+	return args
+}
+
+func textOnly(t any) bool {
+	switch v := t.(type) {
+	case string:
+		return v == "string"
+	case []any:
+		for _, e := range v {
+			if e != "string" && e != "null" {
+				return false
+			}
+		}
+		return len(v) > 0
+	}
+	return false
 }
