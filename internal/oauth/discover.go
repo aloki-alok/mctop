@@ -104,7 +104,7 @@ func (d *Discovery) probe(ctx context.Context, c *http.Client) error {
 }
 
 func fetchPRM(ctx context.Context, c *http.Client, u string) (*oauthex.ProtectedResourceMetadata, error) {
-	if pu, err := url.Parse(u); err != nil || (pu.Scheme != "https" && !(pu.Scheme == "http" && isLoopback(pu.Hostname()))) {
+	if !secureURL(u) {
 		return nil, fmt.Errorf("%s: metadata must be served over https", u)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -143,4 +143,12 @@ func prmURLs(fromHeader, server string) []string {
 	}
 	mu.Path = "/.well-known/oauth-protected-resource"
 	return append(out, mu.String())
+}
+
+func secureURL(u string) bool {
+	pu, err := url.Parse(u)
+	if err != nil {
+		return false
+	}
+	return pu.Scheme == "https" || pu.Scheme == "http" && isLoopback(pu.Hostname())
 }
