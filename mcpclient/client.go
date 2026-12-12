@@ -4,6 +4,7 @@
 package mcpclient
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -311,6 +312,21 @@ func RenderContent(content []sdk.Content) string {
 		switch v := block.(type) {
 		case *sdk.TextContent:
 			b.WriteString(v.Text)
+		case *sdk.ImageContent:
+			fmt.Fprintf(&b, "[image %s, %s]", v.MIMEType, byteSize(len(v.Data)))
+		case *sdk.AudioContent:
+			fmt.Fprintf(&b, "[audio %s, %s]", v.MIMEType, byteSize(len(v.Data)))
+		case *sdk.ResourceLink:
+			fmt.Fprintf(&b, "link: %s <%s>", cmp.Or(v.Title, v.Name), v.URI)
+			if v.MIMEType != "" {
+				b.WriteString(" " + v.MIMEType)
+			}
+		case *sdk.EmbeddedResource:
+			if r := v.Resource; r != nil && r.Text != "" {
+				b.WriteString(r.Text)
+			} else if r != nil {
+				fmt.Fprintf(&b, "[resource %s, %d bytes of %s]", r.URI, len(r.Blob), r.MIMEType)
+			}
 		default:
 			if raw, err := json.Marshal(block); err == nil {
 				b.Write(raw)
@@ -320,4 +336,11 @@ func RenderContent(content []sdk.Content) string {
 		}
 	}
 	return b.String()
+}
+
+func byteSize(n int) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d bytes", n)
+	}
+	return fmt.Sprintf("%.1f KB", float64(n)/1024)
 }
