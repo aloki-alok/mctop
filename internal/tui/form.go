@@ -188,6 +188,10 @@ func collectArgs(inputs []formInput) map[string]any {
 		if raw == "" {
 			continue
 		}
+		if fi.arg.takesText() {
+			args[fi.arg.Name] = raw
+			continue
+		}
 		var v any
 		if err := json.Unmarshal([]byte(raw), &v); err != nil {
 			v = raw
@@ -407,11 +411,11 @@ func (m model) formBody() string {
 		if pad < 1 {
 			pad = 1
 		}
-		b.WriteString(pointer + styled + strings.Repeat(" ", pad) + fi.input.View())
-		if fi.arg.Type != "" {
-			b.WriteString("  " + dim.Render(fi.arg.Type))
+		b.WriteString(pointer + styled + strings.Repeat(" ", pad) + fi.input.View() + "\n")
+		if fi.arg.Desc != "" {
+			b.WriteString("  " + strings.Repeat(" ", len([]rune(plain))+pad) + dim.Render(fi.arg.Desc) + "\n")
 		}
-		b.WriteString("\n\n")
+		b.WriteString("\n")
 	}
 	if m.formMsg != "" {
 		b.WriteString(bad.Render(m.formMsg) + "\n\n")

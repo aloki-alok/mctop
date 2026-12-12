@@ -82,7 +82,8 @@ func TestArgHintPrefersEnumThenDefaultThenFormat(t *testing.T) {
 		{"enum wins", Arg{Type: "string", Enum: []string{"a", "b"}, Default: "a", Format: "x"}, "a | b"},
 		{"default next", Arg{Type: "integer", Default: "10", Format: "x"}, "default 10"},
 		{"format last", Arg{Type: "string", Format: "date-time"}, "date-time"},
-		{"plain type has no hint", Arg{Type: "string"}, ""},
+		{"plain type says what to type", Arg{Type: "string"}, "type a string"},
+		{"no type still invites input", Arg{}, "type a value"},
 	}
 	for _, c := range cases {
 		if got := c.arg.hint(); got != c.want {

@@ -26,8 +26,10 @@ func (a Arg) hint() string {
 		return "default " + a.Default
 	case a.Format != "":
 		return a.Format
+	case a.Type != "":
+		return "type a " + a.Type
 	default:
-		return ""
+		return "type a value"
 	}
 }
 
@@ -63,7 +65,7 @@ func toolArgs(t *sdk.Tool) []Arg {
 		p, _ := props[name].(map[string]any)
 		args = append(args, Arg{
 			Name:     name,
-			Type:     asString(p["type"]),
+			Type:     typeName(p["type"]),
 			Desc:     asString(p["description"]),
 			Required: required[name],
 			Enum:     asStrings(p["enum"]),
@@ -85,6 +87,26 @@ func promptArgs(p *sdk.Prompt) []Arg {
 		})
 	}
 	return args
+}
+
+func typeName(v any) string {
+	if list, ok := v.([]any); ok {
+		names := make([]string, 0, len(list))
+		for _, e := range list {
+			names = append(names, fmt.Sprint(e))
+		}
+		return strings.Join(names, " or ")
+	}
+	return asString(v)
+}
+
+func (a Arg) takesText() bool {
+	for _, t := range strings.Split(a.Type, " or ") {
+		if t != "string" && t != "null" {
+			return false
+		}
+	}
+	return a.Type != ""
 }
 
 func asString(v any) string {
