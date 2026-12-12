@@ -109,7 +109,7 @@ func TestMCPServerListsItsTools(t *testing.T) {
 			t.Errorf("%s has no outputSchema", tool.Name)
 		}
 	}
-	for _, want := range []string{"inspect", "lint", "call_tool", "run_spec", "eval"} {
+	for _, want := range []string{"inspect", "lint", "check_auth", "call_tool", "run_spec", "eval"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("tools %v, missing %s", names, want)
 		}
@@ -137,6 +137,28 @@ func TestMCPInspectLintAndCall(t *testing.T) {
 	called := callMCP(t, cs, ctx, "call_tool", map[string]any{"target": url, "tool": "add", "arguments": map[string]any{"a": 2, "b": 40}})
 	if called["is_error"] != false || !strings.Contains(fmt.Sprint(called["text"]), "42") {
 		t.Fatalf("call_tool = %v", called)
+	}
+}
+
+func TestMCPCheckAuth(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	cs, ctx := connectMCP(t)
+
+	got := callMCP(t, cs, ctx, "check_auth", map[string]any{"url": srv.URL + "/mcp"})
+	if got["needs_sign_in"] != true {
+		t.Fatalf("check_auth = %v", got)
+	}
+	status := map[string]any{}
+	checks, _ := got["checks"].([]any)
+	for _, c := range checks {
+		m := c.(map[string]any)
+		status[fmt.Sprint(m["id"])] = m["status"]
+	}
+	if status["protected-resource"] != "fail" || status["claude.ai"] != "fail" {
+		t.Fatalf("checks = %v", status)
 	}
 }
 

@@ -48,6 +48,8 @@ func run(args []string) int {
 		return cli.Test(args[1:])
 	case "login":
 		return cli.Login(args[1:])
+	case "auth":
+		return cli.Auth(args[1:])
 	case "logout":
 		return cli.Logout(args[1:])
 	case "upgrade":
@@ -117,6 +119,7 @@ Usage:
   mctop gen <openapi.yaml>    serve an OpenAPI spec as an MCP server (--shape endpoint|task)
   mctop wait <target>         add a wait_for_event tool that wakes on a webhook or server change
   mctop mcp                   serve mctop's checks as MCP tools over stdio, for agents
+  mctop auth <url>            check what a client needs to sign in, claude.ai included
   mctop login <url>           log in to an OAuth-protected server
   mctop logout <url>          forget a server's cached token
   mctop upgrade               update mctop to the latest release

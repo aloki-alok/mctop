@@ -26,6 +26,8 @@ Looking for the memcached monitor? That is a different mctop. This one speaks MC
   with no API key.
 - **Check clients**: `mctop clients <target>` shows which MCP clients the server
   works in, and the limit it breaks in the others.
+- **Check sign-in**: `mctop auth <url>` shows whether clients can register and
+  sign in to an OAuth server, claude.ai included, and what to fix.
 
 ## Install
 
@@ -52,6 +54,7 @@ mctop clients <target>         which MCP clients the server works in, and why no
 mctop tasks <session.jsonl>    turn a Claude Code session into eval tasks
 mctop mcp                      serve mctop's checks as MCP tools, for agents
 mctop call <target> <tool>     call one tool and print the result
+mctop auth <url>               check what a client needs to sign in, claude.ai included
 mctop login <url>              log in to an OAuth-protected server
 mctop test <spec.yaml>         run a contract, exit 0 on pass, 1 on fail
 mctop record <target>          browse a server and save the calls as a spec
@@ -241,6 +244,36 @@ DeepWiki 4.0.2 · MCP 2026-07-28 · 3 tools
 - **unknown**: the client has not published a limit for that area. Unknown is never a pass.
 
 The clients are Claude Code, claude.ai, the Messages API, VS Code, Cursor, Codex, ChatGPT, Gemini CLI, Windsurf, Zed and Goose. Each limit links its source in [internal/clients/limits.go](internal/clients/limits.go), with the date it was checked. `--report json` prints every result with its source.
+
+## Check that clients can sign in
+
+`mctop auth` reads a server's sign-in metadata the way a client does, and reports each thing a client needs. It never registers a client or signs in.
+
+```
+$ mctop auth https://api.githubcopilot.com/mcp/
+https://api.githubcopilot.com/mcp/
+
+  pass  challenge           401 names its metadata: https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp/
+  ...
+  fail  registration        a new client cannot register: no DCR and no usable client ID metadata documents
+                            fix: offer DCR or client ID metadata documents; otherwise every user must paste a client ID by hand
+  fail  claude.ai           claude.ai cannot sign in on its own: it needs DCR or client ID metadata documents
+```
+
+| Check | Passes when |
+|---|---|
+| `challenge` | a request with no token gets 401 with `resource_metadata` in `WWW-Authenticate` |
+| `protected-resource` | RFC 9728 metadata is found. A server that serves auth metadata only at its origin (the 2025-03-26 rule) is a warning |
+| `resource-match` | the metadata's `resource` is exactly the server URL |
+| `auth-server` | RFC 8414 or OpenID metadata is found for the first authorization server |
+| `dcr`, `cimd`, `registration` | a client can register by itself, with dynamic registration or a client ID metadata document. `registration` fails when neither works |
+| `pkce` | `S256` is advertised |
+| `https` | the authorization, token and registration endpoints use HTTPS. Loopback HTTP is a warning |
+| `refresh` | the `refresh_token` grant or the `offline_access` scope is offered |
+| `iss` | RFC 9207 `iss` is advertised |
+| `claude.ai` | everything [Claude's connector docs](https://claude.com/docs/connectors/building/authentication) require is advertised |
+
+`mctop auth` exits 1 when any check fails. `--report json` prints the checks as JSON. `mctop login` uses the same discovery, and rejects a code that comes back without the advertised `iss` or with another issuer's.
 
 ## Measuring how often agents succeed
 
