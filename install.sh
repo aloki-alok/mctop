@@ -74,8 +74,13 @@ else
 fi
 install -m 0755 "${tmp}/mctop" "${dir}/mctop"
 
-echo "install: mctop installed to ${dir}/mctop"
+echo "install: $("${dir}/mctop" version) installed to ${dir}/mctop"
 case ":${PATH}:" in
 	*":${dir}:"*) ;;
 	*) echo "install: add ${dir} to your PATH to run mctop" ;;
 esac
+found=$(command -v mctop 2>/dev/null || true)
+if [ -n "$found" ] && [ "$found" != "${dir}/mctop" ]; then
+	echo "install: warning: ${found} runs first on your PATH, and it is $("$found" version 2>/dev/null || echo "another build")"
+	echo "install: remove it (Homebrew: brew uninstall mctop), or put ${dir} earlier on PATH"
+fi

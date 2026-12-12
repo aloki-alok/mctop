@@ -46,24 +46,38 @@ A target is a command to spawn or an `http(s)://` URL. `mctop help` lists every 
 ## Commands
 
 ```
-mctop <target>              open the TUI against a server
-mctop ls <target>           list tools, resources, and prompts
-mctop lint <target>         score the tool list for agents, no API key needed
-mctop clients <target>      which MCP clients the server works in, and why not
-mctop call <target> <tool>  call one tool and print the result
-mctop test <spec.yaml>      run a contract, exit 0 on pass, 1 on fail
-mctop record <target>       browse a server and save the calls as a spec (-o spec.yaml)
-mctop eval <tasks.yaml>     run real agents on tasks, report pass rate (--model openai:NAME)
-mctop fix <tasks.yaml>      propose clearer tool descriptions, keep them only if agents pass more
-mctop tasks <session.jsonl> turn a Claude Code session into eval tasks (--server NAME --target T)
-mctop guard <target>        proxy a server with a spend budget, dry runs and once-only writes (--config F)
-mctop gen <openapi.yaml>    serve an OpenAPI spec as an MCP server (--shape endpoint|task)
-mctop wait <target>         add a wait_for_event tool that wakes on a webhook or server change
-mctop mcp                   serve mctop's checks as MCP tools over stdio, for agents
-mctop auth <url>            check what a client needs to sign in, claude.ai included
-mctop login <url>           log in to an OAuth-protected server
-mctop logout <url>          forget a server's cached token
-mctop upgrade               update mctop to the latest release
+  mctop <target>                open the interactive client against a server
+
+explore
+  mctop ls <target>             list tools, resources, and prompts
+  mctop call <target> <tool>    call one tool and print the result
+
+check
+  mctop lint <target>           score the tool list for agents, no API key needed
+  mctop clients <target>        which MCP clients the server works in, and why not
+  mctop auth <url>              check that clients can sign in, claude.ai included
+
+test in ci
+  mctop test <spec.yaml>        run a contract, exit 0 on pass, 1 on fail
+  mctop record <target>         browse a server and save the calls as a spec
+
+agents
+  mctop eval <tasks.yaml>       run real agents on tasks, report the pass rate
+  mctop fix <tasks.yaml>        propose clearer tool descriptions, keep them only if agents pass more
+  mctop tasks <session.jsonl>   turn a Claude Code session into eval tasks
+  mctop guard <target>          proxy a server with a spend budget, dry runs and once-only writes
+  mctop gen <openapi.yaml>      serve an OpenAPI spec as an MCP server
+  mctop wait <target>           add a wait_for_event tool that wakes on a webhook or server change
+  mctop mcp                     serve mctop's checks as MCP tools over stdio
+
+sign in
+  mctop login <url>             sign in to an OAuth server; other commands reuse the token
+  mctop logout <url>            forget a server's cached token
+
+mctop
+  mctop upgrade                 update mctop to the latest release
+  mctop version                 print the version
+  mctop help [command]          show every command, or one command's flags and examples
 ```
 
 ## Documentation

@@ -16,7 +16,7 @@ func LS(args []string) int {
 		return 2
 	}
 	if len(rest) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: mctop ls <target> [--sse] [-H \"Name: value\"]")
+		fmt.Fprintln(os.Stderr, lsUsage)
 		return 2
 	}
 	target := strings.Join(rest, " ")

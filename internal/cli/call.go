@@ -17,7 +17,7 @@ func Call(args []string) int {
 		return 2
 	}
 	if len(rest) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: mctop call <target> <tool> [key=value ...] | --json '<object>' [--sse] [-H \"Name: value\"]")
+		fmt.Fprintln(os.Stderr, callUsage)
 		return 2
 	}
 	target, tool := rest[0], rest[1]
