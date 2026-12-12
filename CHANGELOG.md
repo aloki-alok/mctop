@@ -2,6 +2,14 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.22.3 (2026-12-12)
+
+- Tools that take no arguments work. Servers built on the TypeScript SDK used to reject the call with "expected record, received null".
+- Images, audio and resource links print as one line (`[image image/png, 3.9 KB]`, `link: Name <uri>`) instead of base64 JSON, in `mctop call`, the TUI and eval.
+- `mctop call` shows live progress (`2/3  Gathering sources`) while a slow tool runs, then clears it before the result.
+- `mctop ls` lines names up with their descriptions, gives long resource URIs their own line, and fits descriptions to the terminal width.
+- `mctop test` still counts image and audio bytes toward the reply token budget.
+
 ## v0.22.2 (2026-12-12)
 
 - MCP App resources (`ui://`, HTML) show as highlighted source with every line kept, instead of broken text. JS, CSS, XML and YAML resources do too, and plain text keeps its line breaks.
