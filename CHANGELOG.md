@@ -2,6 +2,15 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.22.2 (2026-12-12)
+
+- MCP App resources (`ui://`, HTML) show as highlighted source with every line kept, instead of broken text. JS, CSS, XML and YAML resources do too, and plain text keeps its line breaks.
+- A string argument such as `240` or `02139` is sent as text, in the form and in `mctop call`. It used to go out as a number, so servers rejected the call.
+- Form fields show their description and what to type.
+- Markdown results use the mctop colors in dark and light terminals.
+- Resources are listed by name, and the protocol trace wraps long lines.
+- Workflows are pinned by commit and scanned by CodeQL.
+
 ## v0.22.1 (2026-12-12)
 
 - Fixes 22 known vulnerabilities that mctop's code reached, by building with Go 1.26.12 and updated `golang.org/x/net` and `goldmark`. Most were in Go's HTTP and TLS code. Run `mctop upgrade`.
