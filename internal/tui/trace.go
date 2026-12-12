@@ -11,10 +11,14 @@ import (
 )
 
 func (m model) traceBody() string {
-	frames := m.client.Trace()
+	return renderFrames(m.client.Trace(), m.width)
+}
+
+func renderFrames(frames []mcpclient.Frame, width int) string {
 	if len(frames) == 0 {
 		return lipgloss.NewStyle().Padding(1, 3).Render(dim.Render("No protocol frames yet. Run a call, then reopen this view."))
 	}
+	inner := width - 6
 	var b strings.Builder
 	for i, f := range frames {
 		if i > 0 {
@@ -25,7 +29,7 @@ func (m model) traceBody() string {
 		if pretty, ok := indentJSON(f.Data); ok {
 			body = pretty
 		}
-		b.WriteString(dim.Render(indent(body)) + "\n")
+		b.WriteString(dim.Render(wrapPlain(indent(body), inner)) + "\n")
 	}
 	return lipgloss.NewStyle().Padding(1, 3).Render(strings.TrimRight(b.String(), "\n"))
 }
@@ -70,6 +74,6 @@ func (m model) viewTrace() string {
 	if m.traceVP.TotalLineCount() > m.traceVP.Height {
 		right += dim.Render(fmt.Sprintf("  ·  %d%%", int(m.traceVP.ScrollPercent()*100)))
 	}
-	footer := m.rule() + "\n" + dim.Render("  ↑↓ scroll  ·  esc close")
+	footer := m.rule() + "\n" + keyHints("↑↓", "scroll", "esc", "close")
 	return m.layout(m.header("trace", right), m.traceVP.View(), footer)
 }
