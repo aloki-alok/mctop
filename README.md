@@ -32,6 +32,7 @@ go install github.com/aloki-alok/mctop@latest
 
 On Windows, download the zip from the [releases page](https://github.com/aloki-alok/mctop/releases).
 `mctop upgrade` keeps any install current.
+The installer and Homebrew set up tab completion for bash, zsh and fish. For another install, see `mctop help completion`.
 
 ## Quick start
 
@@ -78,6 +79,7 @@ mctop
   mctop upgrade                 update mctop to the latest release
   mctop version                 print the version
   mctop help [command]          show every command, or one command's flags and examples
+  mctop completion <shell>      print a shell completion script for bash, zsh, or fish
 ```
 
 ## Documentation

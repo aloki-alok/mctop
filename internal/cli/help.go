@@ -89,8 +89,12 @@ var commands = []command{
 	{name: "help", group: "mctop", args: "[command]", summary: "show every command, or one command's flags and examples", usage: "usage: mctop help [command]",
 		examples: []string{"mctop help", "mctop help test", "mctop test --help"}},
 	{name: "completion", group: "mctop", args: "<shell>", summary: "print a shell completion script for bash, zsh, or fish", usage: "usage: mctop completion <bash|zsh|fish>",
-		examples: []string{`mctop completion zsh > ~/.zfunc/_mctop`},
-		run:      func(_ string, _ []string) int { return 2 }},
+		examples: []string{
+			`mctop completion bash > ~/.local/share/bash-completion/completions/mctop`,
+			`mctop completion zsh > ~/.zfunc/_mctop   # with fpath+=~/.zfunc before compinit in ~/.zshrc`,
+			`mctop completion fish > ~/.config/fish/completions/mctop.fish`,
+		},
+		run: func(_ string, _ []string) int { return 2 }},
 }
 
 func lookup(name string) (command, bool) {
