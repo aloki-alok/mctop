@@ -24,6 +24,9 @@ func serveIgnoringUnknownMethods() {
 		var msg struct {
 			ID     json.RawMessage `json:"id"`
 			Method string          `json:"method"`
+			Params struct {
+				Arguments json.RawMessage `json:"arguments"`
+			} `json:"params"`
 		}
 		if json.Unmarshal(in.Bytes(), &msg) != nil {
 			continue
@@ -34,6 +37,13 @@ func serveIgnoringUnknownMethods() {
 			result = map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "silent", "version": "1"}}
 		case "tools/list":
 			result = map[string]any{"tools": []any{map[string]any{"name": "ping", "inputSchema": map[string]any{"type": "object"}}}}
+		case "tools/call":
+			if a := string(msg.Params.Arguments); a == "" || a == "null" {
+				out, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "error": map[string]any{"code": -32602, "message": "Invalid input: expected record, received null"}})
+				fmt.Println(string(out))
+				continue
+			}
+			result = map[string]any{"content": []any{map[string]any{"type": "text", "text": "pong"}}}
 		default:
 			continue
 		}
@@ -64,5 +74,26 @@ func TestConnectFallsBackWhenAServerIgnoresDiscover(t *testing.T) {
 	tools, err := c.Tools(ctx)
 	if err != nil || len(tools) != 1 {
 		t.Fatalf("tools = %v, %v", tools, err)
+	}
+}
+
+func TestCallWithoutArgumentsSendsAnEmptyObject(t *testing.T) {
+	t.Setenv("MCTOP_SILENT_SERVER", "1")
+	defer func(old time.Duration) { discoverBudget = old }(discoverBudget)
+	discoverBudget = 300 * time.Millisecond
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c, err := Connect(ctx, os.Args[0], Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	res, err := c.Call(ctx, "ping", nil)
+	if err != nil {
+		t.Fatalf("a tool with no arguments must be callable with nil args: %v", err)
+	}
+	if got := RenderResult(res); got != "pong" {
+		t.Fatalf("result = %q", got)
 	}
 }

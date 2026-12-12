@@ -220,6 +220,9 @@ func collect[T any](items iter.Seq2[T, error]) ([]T, error) {
 
 // Call invokes a tool by name with JSON-able arguments and returns the result.
 func (c *Client) Call(ctx context.Context, name string, args map[string]any) (*sdk.CallToolResult, error) {
+	if args == nil {
+		args = map[string]any{}
+	}
 	return c.sess.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: args})
 }
 
