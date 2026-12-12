@@ -195,7 +195,11 @@ func styleFor(w io.Writer) ui.Style {
 }
 
 func targetProblem(args []string) string {
-	target := strings.Join(args, " ")
+	_, rest, err := extractConn(args)
+	if err != nil {
+		return ""
+	}
+	target := strings.Join(rest, " ")
 	if isHTTP(target) {
 		return ""
 	}

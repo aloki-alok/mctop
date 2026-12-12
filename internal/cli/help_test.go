@@ -29,7 +29,7 @@ func TestHelpListsEveryCommand(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	for _, c := range commands {
-		if !strings.Contains(out, "mctop "+c.name) {
+		if !strings.Contains(out, "\n  mctop "+c.name) {
 			t.Errorf("mctop help does not list %s", c.name)
 		}
 	}
@@ -90,6 +90,9 @@ func TestTargetCheck(t *testing.T) {
 		{"sh", "-c", "true"},
 		{"./server"},
 		{"/usr/bin/env node server.js"},
+		{"-H", "X: y", "https://example.com/mcp"},
+		{"--sse", "https://example.com/mcp"},
+		{"--header", "X: y", "sh -c true"},
 	}
 	for _, args := range ok {
 		if msg := targetProblem(args); msg != "" {
