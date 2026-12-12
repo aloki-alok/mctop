@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func awaitCode(ctx context.Context, listener net.Listener, state, authURL string) (string, error) {
+func awaitCode(ctx context.Context, listener net.Listener, state, authURL string, checkIss func(string) error) (string, error) {
 	type result struct {
 		code string
 		err  error
@@ -31,6 +31,11 @@ func awaitCode(ctx context.Context, listener net.Listener, state, authURL string
 		if q.Get("state") != state {
 			finish(w, "Login failed. You can close this tab.")
 			done <- result{err: fmt.Errorf("state mismatch, possible CSRF")}
+			return
+		}
+		if err := checkIss(q.Get("iss")); err != nil {
+			finish(w, "Login failed. You can close this tab.")
+			done <- result{err: err}
 			return
 		}
 		finish(w, "Logged in. You can close this tab and return to the terminal.")
@@ -62,7 +67,7 @@ func finish(w http.ResponseWriter, msg string) {
 	}
 }
 
-func openBrowser(url string) {
+var openBrowser = func(url string) {
 	var cmd string
 	var args []string
 	switch runtime.GOOS {

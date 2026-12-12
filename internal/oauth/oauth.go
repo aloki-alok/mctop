@@ -8,29 +8,27 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	"golang.org/x/oauth2"
 )
 
 func Login(ctx context.Context, server string) (*Creds, error) {
-	origin, err := originOf(server)
+	d, err := Discover(ctx, server, http.DefaultClient)
 	if err != nil {
 		return nil, err
 	}
-
-	prm, err := oauthex.GetProtectedResourceMetadata(ctx, origin+"/.well-known/oauth-protected-resource", origin, http.DefaultClient)
-	if err != nil {
-		return nil, fmt.Errorf("discover protected resource: %w", err)
+	if d.AS == nil {
+		return nil, fmt.Errorf("discover authorization server: %s%s (run: mctop auth %s)", d.ASError, d.PRMError, server)
 	}
-	if len(prm.AuthorizationServers) == 0 {
-		return nil, fmt.Errorf("server advertises no authorization servers")
-	}
-	issuer := prm.AuthorizationServers[0]
-
-	meta, err := oauthex.GetAuthServerMeta(ctx, issuer+"/.well-known/oauth-authorization-server", issuer, http.DefaultClient)
-	if err != nil {
-		return nil, fmt.Errorf("discover authorization server: %w", err)
+	meta := d.AS
+	resource, scopes := server, strings.Fields(d.ChallengeScope)
+	if d.PRM != nil {
+		resource = d.PRM.Resource
+		if len(scopes) == 0 {
+			scopes = d.PRM.ScopesSupported
+		}
 	}
 	if meta.RegistrationEndpoint == "" {
 		return nil, fmt.Errorf("authorization server does not support dynamic client registration")
@@ -49,7 +47,7 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 		GrantTypes:              []string{"authorization_code", "refresh_token"},
 		ResponseTypes:           []string{"code"},
 		TokenEndpointAuthMethod: "none",
-		Scope:                   join(prm.ScopesSupported),
+		Scope:                   strings.Join(scopes, " "),
 	}, http.DefaultClient)
 	if err != nil {
 		return nil, fmt.Errorf("register client: %w", err)
@@ -58,7 +56,7 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 	conf := &oauth2.Config{
 		ClientID:    reg.ClientID,
 		RedirectURL: redirect,
-		Scopes:      prm.ScopesSupported,
+		Scopes:      scopes,
 		Endpoint:    oauth2.Endpoint{AuthURL: meta.AuthorizationEndpoint, TokenURL: meta.TokenEndpoint},
 	}
 
@@ -67,10 +65,12 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 	if err != nil {
 		return nil, err
 	}
-	resourceParam := oauth2.SetAuthURLParam("resource", prm.Resource)
+	resourceParam := oauth2.SetAuthURLParam("resource", resource)
 	authURL := conf.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier), resourceParam)
 
-	code, err := awaitCode(ctx, listener, state, authURL)
+	code, err := awaitCode(ctx, listener, state, authURL, func(iss string) error {
+		return checkIssuer(iss, d.Issuer, meta.AuthorizationResponseIssParameterSupported)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -84,8 +84,8 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 		ClientID: reg.ClientID,
 		AuthURL:  meta.AuthorizationEndpoint,
 		TokenURL: meta.TokenEndpoint,
-		Scopes:   prm.ScopesSupported,
-		Resource: prm.Resource,
+		Scopes:   scopes,
+		Resource: resource,
 		Token:    token,
 	}, nil
 }
@@ -121,13 +121,14 @@ func randomState() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-func join(scopes []string) string {
-	out := ""
-	for i, s := range scopes {
-		if i > 0 {
-			out += " "
-		}
-		out += s
+func checkIssuer(iss, want string, supported bool) error {
+	switch {
+	case iss == "" && supported:
+		return fmt.Errorf("the authorization server advertises RFC 9207 but sent no iss with the code")
+	case iss == "":
+		return nil
+	case strings.TrimSuffix(iss, "/") != strings.TrimSuffix(want, "/"):
+		return fmt.Errorf("the code came from issuer %q, not %q: possible mix-up attack", iss, want)
 	}
-	return out
+	return nil
 }
