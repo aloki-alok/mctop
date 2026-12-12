@@ -77,7 +77,7 @@ func zshCompletion() string {
 	var b strings.Builder
 	b.WriteString("#compdef mctop\n_mctop() {\n    local -a commands\n    commands=(\n")
 	for _, c := range commands {
-		fmt.Fprintf(&b, "        '%s:%s'\n", c.name, c.summary)
+		fmt.Fprintf(&b, "        %s\n", posixQuote(c.name+":"+c.summary))
 	}
 	b.WriteString("    )\n")
 	fmt.Fprintf(&b, "    if (( CURRENT == 2 )); then\n        _describe 'command' commands\n        compadd -- --help --version -h -v\n        return 0\n    fi\n")
@@ -90,10 +90,18 @@ func zshCompletion() string {
 func fishCompletion() string {
 	var b strings.Builder
 	for _, c := range commands {
-		fmt.Fprintf(&b, "complete -c mctop -f -n \"__fish_use_subcommand\" -a \"%s\" -d \"%s\"\n", c.name, c.summary)
+		fmt.Fprintf(&b, "complete -c mctop -f -n \"__fish_use_subcommand\" -a %s -d %s\n", fishQuote(c.name), fishQuote(c.summary))
 	}
 	for _, shell := range completionShells {
 		fmt.Fprintf(&b, "complete -c mctop -f -n \"__fish_seen_subcommand_from completion\" -a \"%s\"\n", shell)
 	}
 	return b.String()
+}
+
+func posixQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+func fishQuote(s string) string {
+	return "'" + strings.NewReplacer(`\`, `\\`, "'", `\'`).Replace(s) + "'"
 }

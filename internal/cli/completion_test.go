@@ -60,3 +60,14 @@ func TestCompletionUnknownShell(t *testing.T) {
 		}
 	}
 }
+
+func TestCompletionQuotesDescriptionsWithApostrophes(t *testing.T) {
+	zsh, _ := completionScript("zsh")
+	if want := `'help:show every command, or one command'\''s flags and examples'`; !strings.Contains(zsh, want) {
+		t.Errorf("zsh entry for help not quoted; want %s in:\n%s", want, zsh)
+	}
+	fish, _ := completionScript("fish")
+	if want := `-d 'show every command, or one command\'s flags and examples'`; !strings.Contains(fish, want) {
+		t.Errorf("fish entry for help not quoted; want %s in:\n%s", want, fish)
+	}
+}
