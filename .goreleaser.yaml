@@ -44,6 +44,10 @@ homebrew_casks:
     homepage: "https://github.com/aloki-alok/mctop"
     description: "A terminal client for MCP servers: explore, call, and CI-test any server."
     license: "MIT"
+    generate_completions_from_executable:
+      executable: mctop
+      args: [completion]
+      shell_parameter_format: arg
     hooks:
       post:
         install_steps: |
