@@ -24,7 +24,7 @@ func (s Style) wrap(code, str string) string {
 
 func (s Style) Bold(str string) string   { return s.wrap("1", str) }
 func (s Style) Dim(str string) string    { return s.wrap("2", str) }
-func (s Style) Accent(str string) string { return s.wrap("38;5;141", str) }
+func (s Style) Accent(str string) string { return s.wrap("38;5;166", str) }
 func (s Style) Green(str string) string  { return s.wrap("32", str) }
 func (s Style) Red(str string) string    { return s.wrap("31", str) }
 
