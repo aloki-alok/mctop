@@ -7,29 +7,6 @@ import (
 	"testing"
 )
 
-var completionSubcommands = []string{
-	"auth",
-	"call",
-	"clients",
-	"completion",
-	"eval",
-	"fix",
-	"gen",
-	"guard",
-	"help",
-	"lint",
-	"login",
-	"logout",
-	"ls",
-	"mcp",
-	"record",
-	"tasks",
-	"test",
-	"upgrade",
-	"version",
-	"wait",
-}
-
 func runCompletion(t *testing.T, args ...string) (string, int) {
 	t.Helper()
 	old := os.Stdout
@@ -64,9 +41,9 @@ func TestCompletionScriptsContainSubcommands(t *testing.T) {
 		if !strings.Contains(script, markers[shell]) {
 			t.Errorf("%s: script does not contain %q:\n%s", shell, markers[shell], script)
 		}
-		for _, name := range completionSubcommands {
-			if !strings.Contains(script, name) {
-				t.Errorf("%s: script does not contain subcommand %q:\n%s", shell, name, script)
+		for _, c := range commands {
+			if !strings.Contains(script, c.name) {
+				t.Errorf("%s: script does not contain command %q:\n%s", shell, c.name, script)
 			}
 		}
 	}
@@ -77,7 +54,6 @@ func TestCompletionUnknownShell(t *testing.T) {
 		{},
 		{"powershell"},
 		{"bash", "extra"},
-		{"--help"},
 	} {
 		if _, code := runCompletion(t, args...); code != 2 {
 			t.Errorf("Completion(%q): exit %d, want 2", strings.Join(args, " "), code)

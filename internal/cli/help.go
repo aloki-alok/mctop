@@ -88,6 +88,9 @@ var commands = []command{
 		examples: []string{"mctop version"}},
 	{name: "help", group: "mctop", args: "[command]", summary: "show every command, or one command's flags and examples", usage: "usage: mctop help [command]",
 		examples: []string{"mctop help", "mctop help test", "mctop test --help"}},
+	{name: "completion", group: "mctop", args: "<shell>", summary: "print a shell completion script for bash, zsh, or fish", usage: "usage: mctop completion <bash|zsh|fish>",
+		examples: []string{`mctop completion zsh > ~/.zfunc/_mctop`},
+		run:      func(_ string, _ []string) int { return 2 }},
 }
 
 func lookup(name string) (command, bool) {
@@ -125,6 +128,9 @@ func Main(version string, args []string, out, errw io.Writer) int {
 	}
 	if wantsHelp(args[1:]) {
 		return helpFor(c.name, out, errw)
+	}
+	if c.name == "completion" {
+		return Completion(args[1:])
 	}
 	return c.run(version, args[1:])
 }

@@ -6,34 +6,6 @@ import (
 	"strings"
 )
 
-type subcommand struct {
-	name string
-	desc string
-}
-
-var subcommands = []subcommand{
-	{"auth", "check what a client needs to sign in"},
-	{"call", "call one tool and print the result"},
-	{"clients", "which MCP clients the server works in"},
-	{"completion", "print a shell completion script"},
-	{"eval", "run real agents on tasks and report pass rate"},
-	{"fix", "propose clearer tool descriptions for eval tasks"},
-	{"gen", "serve an OpenAPI spec as an MCP server"},
-	{"guard", "proxy a server with a spend budget"},
-	{"help", "show help"},
-	{"lint", "score the tool list for agents"},
-	{"login", "log in to an OAuth-protected server"},
-	{"logout", "forget a server cached token"},
-	{"ls", "list tools, resources, and prompts"},
-	{"mcp", "serve mctop checks as MCP tools over stdio"},
-	{"record", "browse a server and save calls as a spec"},
-	{"tasks", "turn a session into eval tasks"},
-	{"test", "run a contract against a server"},
-	{"upgrade", "update mctop to the latest release"},
-	{"version", "show version"},
-	{"wait", "add a wait_for_event tool to a server"},
-}
-
 var completionShells = []string{"bash", "fish", "zsh"}
 
 const completionUsage = "usage: mctop completion <bash|zsh|fish>"
@@ -66,10 +38,10 @@ func completionScript(shell string) (string, error) {
 	}
 }
 
-func subcommandNames() string {
-	names := make([]string, len(subcommands))
-	for i, c := range subcommands {
-		names[i] = c.name
+func commandNames() string {
+	names := make([]string, 0, len(commands))
+	for _, c := range commands {
+		names = append(names, c.name)
 	}
 	return strings.Join(names, " ")
 }
@@ -98,14 +70,14 @@ func bashCompletion() string {
     fi
 }
 complete -F _mctop mctop
-`, subcommandNames(), strings.Join(completionShells, " "))
+`, commandNames(), strings.Join(completionShells, " "))
 }
 
 func zshCompletion() string {
 	var b strings.Builder
 	b.WriteString("#compdef mctop\n_mctop() {\n    local -a commands\n    commands=(\n")
-	for _, c := range subcommands {
-		fmt.Fprintf(&b, "        '%s:%s'\n", c.name, c.desc)
+	for _, c := range commands {
+		fmt.Fprintf(&b, "        '%s:%s'\n", c.name, c.summary)
 	}
 	b.WriteString("    )\n")
 	fmt.Fprintf(&b, "    if (( CURRENT == 2 )); then\n        _describe 'command' commands\n        compadd -- --help --version -h -v\n        return 0\n    fi\n")
@@ -117,11 +89,9 @@ func zshCompletion() string {
 
 func fishCompletion() string {
 	var b strings.Builder
-	for _, c := range subcommands {
-		fmt.Fprintf(&b, "complete -c mctop -f -n \"__fish_use_subcommand\" -a \"%s\" -d \"%s\"\n", c.name, c.desc)
+	for _, c := range commands {
+		fmt.Fprintf(&b, "complete -c mctop -f -n \"__fish_use_subcommand\" -a \"%s\" -d \"%s\"\n", c.name, c.summary)
 	}
-	b.WriteString("complete -c mctop -f -n \"__fish_use_subcommand\" -s h -l help -d \"show help\"\n")
-	b.WriteString("complete -c mctop -f -n \"__fish_use_subcommand\" -s v -l version -d \"show version\"\n")
 	for _, shell := range completionShells {
 		fmt.Fprintf(&b, "complete -c mctop -f -n \"__fish_seen_subcommand_from completion\" -a \"%s\"\n", shell)
 	}
