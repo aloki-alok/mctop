@@ -10,13 +10,11 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 var (
-	jNum = lipgloss.NewStyle().Foreground(lipgloss.Color("173"))
-	jLit = lipgloss.NewStyle().Foreground(lipgloss.Color("103"))
+	jNum = warn
+	jLit = good
 
 	reStr = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
 	reLit = regexp.MustCompile(`\b(?:true|false|null)\b`)
@@ -121,7 +119,7 @@ func styleCell(text string, kind int) string {
 	case kLit:
 		return jLit.Render(text)
 	case kStr:
-		return green.Render(text)
+		return good.Render(text)
 	case kNested:
 		return dim.Render(text)
 	default:
@@ -395,7 +393,7 @@ func renderHeader(texts []string, colW []int, numeric []bool) string {
 		} else {
 			t = padRight(t, colW[j])
 		}
-		cells[j] = accent.Render(t)
+		cells[j] = dim.Render(t)
 	}
 	return strings.Join(cells, "  ")
 }
@@ -474,7 +472,7 @@ func colorJSONLine(line string) string {
 			key := rest[:loc[1]]
 			tail := rest[loc[1]:]
 			colon := strings.IndexByte(tail, ':')
-			return indent + accent.Render(key) + dim.Render(tail[:colon+1]) + colorJSONValue(tail[colon+1:])
+			return indent + good.Render(key) + dim.Render(tail[:colon+1]) + colorJSONValue(tail[colon+1:])
 		}
 	}
 	return indent + colorJSONValue(rest)
@@ -485,7 +483,7 @@ func colorJSONValue(s string) string {
 	for i := 0; i < len(s); {
 		if s[i] == '"' {
 			if loc := reStr.FindStringIndex(s[i:]); loc != nil && loc[0] == 0 {
-				b.WriteString(green.Render(s[i : i+loc[1]]))
+				b.WriteString(fg.Render(s[i : i+loc[1]]))
 				i += loc[1]
 				continue
 			}

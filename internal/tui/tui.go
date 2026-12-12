@@ -39,17 +39,25 @@ const (
 )
 
 var (
-	colAccent = lipgloss.Color("141")
-	colBorder = lipgloss.Color("238")
-	colGreen  = lipgloss.Color("114")
-	colRed    = lipgloss.Color("203")
+	colText    = lipgloss.AdaptiveColor{Light: "#1d3f7c", Dark: "#e6eaf2"}
+	colSubtle  = lipgloss.AdaptiveColor{Light: "#425e91", Dark: "#9aa6c0"}
+	colMuted   = lipgloss.AdaptiveColor{Light: "#5f749c", Dark: "#7c88a5"}
+	colAccent  = lipgloss.AdaptiveColor{Light: "#a8470f", Dark: "#df6a22"}
+	colGood    = lipgloss.AdaptiveColor{Light: "#1d3f7c", Dark: "#9cb7ec"}
+	colBad     = lipgloss.AdaptiveColor{Light: "#a8470f", Dark: "#f0874a"}
+	colWarn    = lipgloss.AdaptiveColor{Light: "#8a5a12", Dark: "#f2b27a"}
+	colOverlay = lipgloss.AdaptiveColor{Light: "#dde3ee", Dark: "#1d2b4d"}
+	colBorder  = lipgloss.AdaptiveColor{Light: "#c3cbda", Dark: "#2c3753"}
 
 	accent = lipgloss.NewStyle().Foreground(colAccent)
-	bold   = lipgloss.NewStyle().Bold(true)
-	dim    = lipgloss.NewStyle().Faint(true)
-	red    = lipgloss.NewStyle().Foreground(colRed)
-	green  = lipgloss.NewStyle().Foreground(colGreen)
+	fg     = lipgloss.NewStyle().Foreground(colText)
+	subtle = lipgloss.NewStyle().Foreground(colSubtle)
+	dim    = lipgloss.NewStyle().Foreground(colMuted)
+	bad    = lipgloss.NewStyle().Foreground(colBad)
+	good   = lipgloss.NewStyle().Foreground(colGood)
+	warn   = lipgloss.NewStyle().Foreground(colWarn)
 	barS   = lipgloss.NewStyle().Foreground(colAccent)
+	selRow = lipgloss.NewStyle().Foreground(colText).Background(colOverlay)
 )
 
 func newSpinner() spinner.Model {
@@ -419,9 +427,9 @@ func (m model) helpView() string {
 		intro = "Arrow keys move; vim motions are off. Press V to turn them on."
 	}
 	var b strings.Builder
-	b.WriteString(dim.Render(intro) + "\n\n")
+	b.WriteString(subtle.Render(intro) + "\n\n")
 	for _, kb := range binds {
-		b.WriteString(accent.Render(fmt.Sprintf("  %-18s", kb[0])) + dim.Render(kb[1]) + "\n")
+		b.WriteString(fg.Render(fmt.Sprintf("  %-18s", kb[0])) + subtle.Render(kb[1]) + "\n")
 	}
 	body := lipgloss.NewStyle().Height(m.bodyHeight()).MaxHeight(m.bodyHeight()).Padding(1, 3).Render(b.String())
 	return m.layout(m.header("keys", dim.Render("help")), body, m.rule()+"\n"+dim.Render("  any key to close"))
@@ -447,11 +455,11 @@ func (m model) viewBrowse() string {
 }
 
 func (m model) headerView() string {
-	return m.header(m.server, green.Render("●")+dim.Render(" connected"))
+	return m.header(m.server, good.Render("connected"))
 }
 
 func (m model) header(title, right string) string {
-	left := "  " + accent.Bold(true).Render("mctop") + dim.Render("  ·  "+title)
+	left := "  " + fg.Render("mctop") + "  " + subtle.Render(title)
 	return m.spread(left, right+"  ") + "\n" + m.rule()
 }
 
@@ -463,7 +471,9 @@ func (m model) spread(left, right string) string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
-func (m model) rule() string { return dim.Render(strings.Repeat("─", m.width)) }
+func (m model) rule() string {
+	return lipgloss.NewStyle().Foreground(colBorder).Render(strings.Repeat("─", m.width))
+}
 
 func (m model) leftWidth() int {
 	w := m.width / 3
@@ -518,12 +528,11 @@ func (m model) sectionList(height int) string {
 }
 
 func sectionHeader(s section, count int, active bool) string {
-	name := strings.ToUpper(s.String())
-	cnt := dim.Render(fmt.Sprintf(" (%d)", count))
+	label := fmt.Sprintf("  %s %d", s.String(), count)
 	if active {
-		return accent.Bold(true).Render(name) + cnt
+		return subtle.Render(label)
 	}
-	return dim.Render(name) + cnt
+	return dim.Render(label)
 }
 
 func (m model) itemRows(maxRows int) []string {
@@ -535,14 +544,14 @@ func (m model) itemRows(maxRows int) []string {
 		return []string{dim.Render("  none")}
 	}
 	slice, top := windowItems(vis, m.cursor, maxRows)
-	labelW := m.leftWidth() - 2
+	labelW := m.leftWidth() - 5
 	rows := make([]string, 0, len(slice))
 	for off, idx := range slice {
 		label := truncate(m.itemLabel(m.section, idx), labelW)
 		if top+off == m.cursor {
-			rows = append(rows, barS.Render("▌")+" "+accent.Bold(true).Render(label))
+			rows = append(rows, selRow.Width(labelW + 2).Render("  "+label))
 		} else {
-			rows = append(rows, "  "+label)
+			rows = append(rows, subtle.Render("  "+label))
 		}
 	}
 	return rows
@@ -574,11 +583,11 @@ func (m model) rightPane(height, leftWidth int) string {
 func (m model) sectionHelp() string {
 	switch m.section {
 	case secTools:
-		return bold.Render("Tools") + "\n\n" + dim.Render("Functions the server can run for you. This one exposes none.")
+		return fg.Render("Tools") + "\n\n" + subtle.Render("Functions the server can run for you. This one exposes none.")
 	case secResources:
-		return bold.Render("Resources") + "\n\n" + dim.Render("Readable data the server exposes (files, records, documents) that an agent can pull in as context. This server exposes none.")
+		return fg.Render("Resources") + "\n\n" + subtle.Render("Readable data the server exposes (files, records, documents) that an agent can pull in as context. This server exposes none.")
 	default:
-		return bold.Render("Prompts") + "\n\n" + dim.Render("Prepared prompt templates the server offers; open one to render it. This server exposes none.")
+		return fg.Render("Prompts") + "\n\n" + subtle.Render("Prepared prompt templates the server offers; open one to render it. This server exposes none.")
 	}
 }
 
@@ -588,29 +597,29 @@ func (m model) detail(s section, i int) string {
 		return m.toolDetail(m.tools[i])
 	case secResources:
 		r := m.resources[i]
-		head := bold.Render(r.URI)
+		head := fg.Render(r.URI)
 		if r.MIMEType != "" {
 			head += "\n" + dim.Render(r.MIMEType)
 		}
-		return head + "\n\n" + r.Description + "\n\n" + dim.Render("enter") + dim.Render(" to read")
+		return head + "\n\n" + subtle.Render(r.Description) + "\n\n" + accent.Render("enter to read")
 	default:
 		p := m.prompts[i]
 		var b strings.Builder
-		b.WriteString(bold.Render(p.Name) + "\n\n" + p.Description)
+		b.WriteString(fg.Render(p.Name) + "\n\n" + subtle.Render(p.Description))
 		b.WriteString(argsDetail(promptArgs(p)))
-		b.WriteString("\n\n" + accent.Render("enter") + dim.Render(" to render"))
+		b.WriteString("\n\n" + accent.Render("enter to render"))
 		return b.String()
 	}
 }
 
 func (m model) toolDetail(t *sdk.Tool) string {
 	var b strings.Builder
-	b.WriteString(accent.Bold(true).Render(t.Name))
+	b.WriteString(fg.Render(t.Name))
 	if t.Description != "" {
-		b.WriteString("\n\n" + t.Description)
+		b.WriteString("\n\n" + subtle.Render(t.Description))
 	}
 	b.WriteString(argsDetail(toolArgs(t)))
-	b.WriteString("\n\n" + accent.Render("enter") + dim.Render(" to call"))
+	b.WriteString("\n\n" + accent.Render("enter to call"))
 	return b.String()
 }
 
@@ -619,15 +628,15 @@ func argsDetail(args []Arg) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\n" + dim.Render("ARGUMENTS"))
+	b.WriteString("\n\n" + dim.Render("arguments"))
 	for _, a := range args {
-		name := bold.Render(a.Name)
+		name := fg.Render(a.Name)
 		if a.Required {
 			name += accent.Render("*")
 		}
 		b.WriteString("\n\n" + name + "  " + dim.Render(a.Type))
 		if a.Desc != "" {
-			b.WriteString("\n" + dim.Render(a.Desc))
+			b.WriteString("\n" + subtle.Render(a.Desc))
 		}
 		if len(a.Enum) > 0 {
 			b.WriteString("\n" + dim.Render("one of: ") + dim.Render(strings.Join(a.Enum, ", ")))
@@ -640,9 +649,9 @@ func argsDetail(args []Arg) string {
 }
 
 func (m model) footerView() string {
-	left := "  " + dim.Render("enter open  ·  / search  ·  tab section  ·  T trace  ·  ? keys")
+	left := keyHints("enter", "open", "/", "search", "tab", "section", "T", "trace", "?", "keys")
 	if m.searching {
-		left = "  " + accent.Render("/"+m.query) + dim.Render("   enter open  ·  esc cancel")
+		left = "  " + accent.Render("/"+m.query) + " " + keyHints("enter", "open", "esc", "cancel")
 	}
 	badge := dim.Render("vim off")
 	if m.vim {
@@ -653,6 +662,14 @@ func (m model) footerView() string {
 		right += "   " + dim.Render(fmt.Sprintf("%d/%d", m.cursor+1, n))
 	}
 	return m.rule() + "\n" + m.spread(left, right+"  ")
+}
+
+func keyHints(pairs ...string) string {
+	parts := make([]string, 0, len(pairs)/2)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		parts = append(parts, fg.Render(pairs[i])+" "+dim.Render(pairs[i+1]))
+	}
+	return "  " + strings.Join(parts, "   ")
 }
 
 func windowItems(vis []int, cursor, rows int) (slice []int, top int) {
