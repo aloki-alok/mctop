@@ -42,7 +42,7 @@ done
 awk -F '\t' '!seen[$1]++' "$candidates" | head -n "$MAX_SERVERS" > "$servers_file"
 printf 'omnidim-mcp-server\thttps://mcp.omnidim.io/mcp\tstreamable-http\n' >> "$servers_file"
 printf 'omnidim-mcp-cloud\thttps://mcp.omnidim.io/mcp\tstreamable-http\n' >> "$servers_file"
-jq -s -R 'split("\t") | {name: .[0], url: .[1], type: .[2]}' "$servers_file" > "$OUT_DIR/servers.json"
+jq -R -n '[inputs | split("\t") | {name: .[0], url: .[1], type: .[2]}]' "$servers_file" > "$OUT_DIR/servers.json"
 
 prev_date=""
 prev_results=""
