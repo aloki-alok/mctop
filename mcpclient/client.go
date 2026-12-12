@@ -4,6 +4,7 @@
 package mcpclient
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -19,8 +21,48 @@ import (
 
 // Client is a connected, initialized MCP session.
 type Client struct {
-	sess *sdk.ClientSession
-	rec  *recorder
+	sess     *sdk.ClientSession
+	rec      *recorder
+	progress *progressRoutes
+}
+
+type Progress struct {
+	Progress float64
+	Total    float64
+	Message  string
+}
+
+type progressRoutes struct {
+	mu   sync.Mutex
+	next int
+	byID map[string]func(Progress)
+}
+
+func (r *progressRoutes) add(fn func(Progress)) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.next++
+	token := fmt.Sprintf("mctop-%d", r.next)
+	if r.byID == nil {
+		r.byID = map[string]func(Progress){}
+	}
+	r.byID[token] = fn
+	return token
+}
+
+func (r *progressRoutes) remove(token string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.byID, token)
+}
+
+func (r *progressRoutes) deliver(p *sdk.ProgressNotificationParams) {
+	r.mu.Lock()
+	fn := r.byID[fmt.Sprint(p.ProgressToken)]
+	r.mu.Unlock()
+	if fn != nil {
+		fn(Progress{Progress: p.Progress, Total: p.Total, Message: p.Message})
+	}
 }
 
 // Options tunes how Connect dials a target.
@@ -68,7 +110,12 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 		return nil, err
 	}
 	rec := &recorder{}
-	client := sdk.NewClient(&sdk.Implementation{Name: "mctop", Version: "dev"}, notifyOptions(opts.Notify))
+	routes := &progressRoutes{}
+	copts := notifyOptions(opts.Notify)
+	copts.ProgressNotificationHandler = func(_ context.Context, r *sdk.ProgressNotificationClientRequest) {
+		routes.deliver(r.Params)
+	}
+	client := sdk.NewClient(&sdk.Implementation{Name: "mctop", Version: "dev"}, copts)
 	if opts.Notify == nil {
 		transport = &sdk.LoggingTransport{Transport: transport, Writer: rec}
 	}
@@ -76,12 +123,12 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 	if err != nil {
 		return nil, err
 	}
-	return &Client{sess: sess, rec: rec}, nil
+	return &Client{sess: sess, rec: rec, progress: routes}, nil
 }
 
 func notifyOptions(notify func(string, any)) *sdk.ClientOptions {
 	if notify == nil {
-		return nil
+		return &sdk.ClientOptions{}
 	}
 	return &sdk.ClientOptions{
 		ToolListChangedHandler: func(_ context.Context, r *sdk.ToolListChangedRequest) {
@@ -220,7 +267,21 @@ func collect[T any](items iter.Seq2[T, error]) ([]T, error) {
 
 // Call invokes a tool by name with JSON-able arguments and returns the result.
 func (c *Client) Call(ctx context.Context, name string, args map[string]any) (*sdk.CallToolResult, error) {
-	return c.sess.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: args})
+	return c.CallWithProgress(ctx, name, args, nil)
+}
+
+func (c *Client) CallWithProgress(ctx context.Context, name string, args map[string]any, onProgress func(Progress)) (*sdk.CallToolResult, error) {
+	if args == nil {
+		args = map[string]any{}
+	}
+	params := &sdk.CallToolParams{Name: name, Arguments: args}
+	if onProgress == nil {
+		return c.sess.CallTool(ctx, params)
+	}
+	token := c.progress.add(onProgress)
+	defer c.progress.remove(token)
+	params.SetProgressToken(token)
+	return c.sess.CallTool(ctx, params)
 }
 
 // ReadResource fetches a resource's contents by URI.
@@ -308,6 +369,24 @@ func RenderContent(content []sdk.Content) string {
 		switch v := block.(type) {
 		case *sdk.TextContent:
 			b.WriteString(v.Text)
+		case *sdk.ImageContent:
+			fmt.Fprintf(&b, "[image %s, %s]", v.MIMEType, byteSize(len(v.Data)))
+		case *sdk.AudioContent:
+			fmt.Fprintf(&b, "[audio %s, %s]", v.MIMEType, byteSize(len(v.Data)))
+		case *sdk.ResourceLink:
+			fmt.Fprintf(&b, "link: %s <%s>", cmp.Or(v.Title, v.Name), v.URI)
+			if v.MIMEType != "" {
+				b.WriteString(" " + v.MIMEType)
+			}
+		case *sdk.EmbeddedResource:
+			switch r := v.Resource; {
+			case r == nil:
+				b.WriteString("[resource]")
+			case r.Blob == nil:
+				b.WriteString(r.Text)
+			default:
+				fmt.Fprintf(&b, "[resource %s, %d bytes of %s]", r.URI, len(r.Blob), r.MIMEType)
+			}
 		default:
 			if raw, err := json.Marshal(block); err == nil {
 				b.Write(raw)
@@ -317,4 +396,11 @@ func RenderContent(content []sdk.Content) string {
 		}
 	}
 	return b.String()
+}
+
+func byteSize(n int) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d bytes", n)
+	}
+	return fmt.Sprintf("%.1f KB", float64(n)/1024)
 }

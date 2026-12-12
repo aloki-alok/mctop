@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/term"
 
 	"github.com/aloki-alok/mctop/internal/ui"
 )
@@ -73,13 +76,46 @@ func LS(args []string) int {
 
 func printSection(s ui.Style, label string, rows [][2]string) {
 	fmt.Printf("\n%s\n", s.Accent(fmt.Sprintf("%s (%d)", label, len(rows))))
-	for _, r := range rows {
-		gap := 24 - len(r[0])
-		if gap < 1 {
-			gap = 1
-		}
-		fmt.Printf("  %s%s%s\n", s.Bold(r[0]), strings.Repeat(" ", gap), s.Dim(r[1]))
+	for _, ln := range listRows(s, rows, termWidth()) {
+		fmt.Println(ln)
 	}
+}
+
+const maxNameColumn = 40
+
+func listRows(s ui.Style, rows [][2]string, width int) []string {
+	col := 0
+	for _, r := range rows {
+		if n := utf8.RuneCountInString(r[0]); n <= maxNameColumn {
+			col = max(col, n)
+		}
+	}
+	col += 2
+	var lines []string
+	for _, r := range rows {
+		name := utf8.RuneCountInString(r[0])
+		if name > maxNameColumn {
+			lines = append(lines, "  "+s.Bold(r[0]))
+			lines = append(lines, "  "+strings.Repeat(" ", col)+s.Dim(fit(r[1], width-2-col)))
+			continue
+		}
+		lines = append(lines, "  "+s.Bold(r[0])+strings.Repeat(" ", col-name)+s.Dim(fit(r[1], width-2-col)))
+	}
+	return lines
+}
+
+func fit(text string, room int) string {
+	if room <= 1 || utf8.RuneCountInString(text) <= room {
+		return text
+	}
+	return string([]rune(text)[:room-1]) + "…"
+}
+
+func termWidth() int {
+	if w, _, err := term.GetSize(int(os.Stdout.Fd())); err == nil {
+		return w
+	}
+	return 0
 }
 
 func firstLine(s string) string {

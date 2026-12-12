@@ -2,6 +2,7 @@ package spec
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"regexp"
 	"sort"
@@ -97,13 +98,14 @@ func runCalls(ctx context.Context, c Caller, calls []Call) ([]Result, []*sdk.Res
 	var links []*sdk.ResourceLink
 	for i, call := range calls {
 		r, res := assertCall(ctx, c, call)
-		output := ""
+		output, size := "", 0
 		if res != nil {
 			output = mcpclient.RenderContent(res.Content)
+			size = len(output) + binarySize(res.Content)
 			links = append(links, resourceLinks(res)...)
 		}
 		if r.Pass && expectsSuccess(call) {
-			if problem := replyProblem(output, call.Assert.MaxTokens); problem != "" {
+			if problem := replyProblem(output, size, call.Assert.MaxTokens); problem != "" {
 				r.Pass, r.Detail = false, problem
 			}
 		}
@@ -122,17 +124,34 @@ func resourceLinks(res *sdk.CallToolResult) []*sdk.ResourceLink {
 	return out
 }
 
-func replyProblem(output string, budget int) string {
+func replyProblem(output string, size, budget int) string {
 	if marker := strings.TrimSpace(cutMarker.FindString(output)); marker != "" {
 		return fmt.Sprintf("the reply cuts text in place (%q), so an agent that writes it back loses data; fix: %s", marker, replyFix)
 	}
 	if budget == 0 {
 		budget = defaultReplyTokens
 	}
-	if n := (len(output) + 3) / 4; n > budget {
+	if n := (size + 3) / 4; n > budget {
 		return fmt.Sprintf("the reply is about %d tokens, over the %d-token budget; fix: %s", n, budget, replyFix)
 	}
 	return ""
+}
+
+func binarySize(content []sdk.Content) int {
+	n := 0
+	for _, block := range content {
+		switch v := block.(type) {
+		case *sdk.ImageContent:
+			n += base64.StdEncoding.EncodedLen(len(v.Data))
+		case *sdk.AudioContent:
+			n += base64.StdEncoding.EncodedLen(len(v.Data))
+		case *sdk.EmbeddedResource:
+			if v.Resource != nil {
+				n += base64.StdEncoding.EncodedLen(len(v.Resource.Blob))
+			}
+		}
+	}
+	return n
 }
 
 func checkTools(ctx context.Context, c *mcpclient.Client, want []string) []Result {

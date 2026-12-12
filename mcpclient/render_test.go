@@ -67,3 +67,30 @@ func TestRenderPromptRolesAndText(t *testing.T) {
 		t.Errorf("prompt not rendered: %q", out)
 	}
 }
+
+func TestRenderContentSummarizesBinaryAndLinks(t *testing.T) {
+	img := make([]byte, 2800)
+	out := RenderContent([]sdk.Content{
+		&sdk.TextContent{Text: "here you go"},
+		&sdk.ImageContent{MIMEType: "image/png", Data: img},
+		&sdk.AudioContent{MIMEType: "audio/wav", Data: []byte{1, 2, 3}},
+		&sdk.ResourceLink{URI: "demo://text/2", Name: "Text Resource 2", MIMEType: "text/plain"},
+		&sdk.EmbeddedResource{Resource: &sdk.ResourceContents{URI: "demo://text/1", MIMEType: "text/plain", Text: "Resource 1 body"}},
+		&sdk.EmbeddedResource{Resource: &sdk.ResourceContents{URI: "demo://blob/1", MIMEType: "application/octet-stream", Blob: []byte{9, 9}}},
+	})
+	for _, want := range []string{
+		"here you go",
+		"[image image/png, 2.7 KB]",
+		"[audio audio/wav, 3 bytes]",
+		"link: Text Resource 2 <demo://text/2> text/plain",
+		"Resource 1 body",
+		"[resource demo://blob/1, 2 bytes of application/octet-stream]",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `"data"`) || len(out) > 400 {
+		t.Errorf("binary data leaked into the text (%d chars):\n%s", len(out), out)
+	}
+}

@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/term"
 
 	"github.com/aloki-alok/mctop/mcpclient"
 )
@@ -51,7 +53,16 @@ func Call(args []string) int {
 		}
 	}
 
-	res, err := client.Call(ctx, tool, toolArgs)
+	var onProgress func(mcpclient.Progress)
+	if term.IsTerminal(int(os.Stderr.Fd())) {
+		onProgress = func(p mcpclient.Progress) {
+			fmt.Fprint(os.Stderr, "\r\x1b[K"+progressLine(p))
+		}
+	}
+	res, err := client.CallWithProgress(ctx, tool, toolArgs, onProgress)
+	if onProgress != nil {
+		fmt.Fprint(os.Stderr, "\r\x1b[K")
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop: call:", err)
 		return 1
@@ -64,6 +75,19 @@ func Call(args []string) int {
 	}
 	fmt.Println(out)
 	return 0
+}
+
+func progressLine(p mcpclient.Progress) string {
+	var done string
+	switch {
+	case p.Total > 0 && p.Progress == float64(int64(p.Progress)) && p.Total == float64(int64(p.Total)):
+		done = fmt.Sprintf("%d/%d", int64(p.Progress), int64(p.Total))
+	case p.Total > 0:
+		done = fmt.Sprintf("%.0f%%", 100*p.Progress/p.Total)
+	default:
+		done = strconv.FormatFloat(p.Progress, 'f', -1, 64)
+	}
+	return strings.TrimSpace(done + "  " + p.Message)
 }
 
 func parseToolArgs(args []string) (map[string]any, error) {
