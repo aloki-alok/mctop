@@ -257,7 +257,7 @@ https://api.githubcopilot.com/mcp/
   ...
   fail  registration        a new client cannot register: no DCR and no usable client ID metadata documents
                             fix: offer DCR or client ID metadata documents; otherwise every user must paste a client ID by hand
-  fail  claude.ai           claude.ai cannot sign in: it needs DCR or client ID metadata documents
+  fail  claude.ai           claude.ai cannot sign in on its own: it needs DCR or client ID metadata documents
 ```
 
 | Check | Passes when |

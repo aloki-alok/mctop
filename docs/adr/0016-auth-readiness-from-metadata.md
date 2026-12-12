@@ -10,4 +10,4 @@ A server builder wants to know if clients, claude.ai most of all, can sign in. A
 
 ## Consequences
 
-A pass means the metadata allows sign-in, not that a sign-in was tried. A server that advertises DCR but rejects claude.ai's callback URL still passes.
+A pass means the metadata allows sign-in, not that a sign-in was tried. A fail means claude.ai cannot sign in on its own. A server can still work in claude.ai with a client ID that is registered by hand, which is how directory connectors such as GitHub work. A server that advertises DCR but rejects claude.ai's callback URL still passes.

@@ -215,7 +215,7 @@ func claudeCheck(checks []Check, legacy bool) Check {
 			continue
 		}
 		if s, ok := got[n.id]; !ok || s != Pass {
-			return Check{ID: "claude.ai", Status: Fail, Message: "claude.ai cannot sign in: it needs " + n.need,
+			return Check{ID: "claude.ai", Status: Fail, Message: "claude.ai cannot sign in on its own: it needs " + n.need,
 				Fix: "fix the " + n.id + " check above"}
 		}
 	}
