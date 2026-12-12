@@ -6,7 +6,8 @@ Each release, newest first. Full notes and binaries are on the [releases page](h
 
 - `mctop auth <url>` shows whether clients can register and sign in to an OAuth server: dynamic registration, client ID metadata documents, PKCE, HTTPS endpoints, refresh tokens, RFC 9207 `iss`, and a claude.ai verdict from Claude's published requirements.
 - `mctop login` works on servers whose sign-in metadata sits under the MCP path or whose issuer has a path, and on servers that use the 2025-03-26 origin rule.
-- `mctop login` rejects a code with a missing or wrong RFC 9207 `iss`.
+- `mctop login` rejects a code with a missing or wrong RFC 9207 `iss`, and refuses a token for a resource that is not the server.
+- `mctop mcp` adds a `check_auth` tool, so agents can run the same sign-in checks.
 - The terminal UI uses the mctop.org colors, in dark and light terminals.
 
 ## v0.21.0 (2026-12-11)
