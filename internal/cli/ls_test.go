@@ -30,8 +30,11 @@ func TestVeryLongNamesPutTheDescriptionBelow(t *testing.T) {
 	if !strings.Contains(joined, long+"\n") || !strings.Contains(joined, "Static document") {
 		t.Fatalf("a long name should sit on its own line:\n%s", joined)
 	}
-	if i := strings.Index(lines[0], "short"); i > 46 {
-		t.Fatalf("one long name pushed the column to %d:\n%s", i, joined)
+	if len(lines) != 3 || lines[1] != "  "+long {
+		t.Fatalf("want the long name alone on line 2:\n%s", joined)
+	}
+	if col, under := strings.Index(lines[0], "short"), strings.Index(lines[2], "Static document"); col != under || col != 8 {
+		t.Fatalf("descriptions at %d and %d, want both at 8 (the short name's column):\n%s", col, under, joined)
 	}
 }
 
