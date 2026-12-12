@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -20,8 +21,48 @@ import (
 
 // Client is a connected, initialized MCP session.
 type Client struct {
-	sess *sdk.ClientSession
-	rec  *recorder
+	sess     *sdk.ClientSession
+	rec      *recorder
+	progress *progressRoutes
+}
+
+type Progress struct {
+	Progress float64
+	Total    float64
+	Message  string
+}
+
+type progressRoutes struct {
+	mu   sync.Mutex
+	next int
+	byID map[string]func(Progress)
+}
+
+func (r *progressRoutes) add(fn func(Progress)) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.next++
+	token := fmt.Sprintf("mctop-%d", r.next)
+	if r.byID == nil {
+		r.byID = map[string]func(Progress){}
+	}
+	r.byID[token] = fn
+	return token
+}
+
+func (r *progressRoutes) remove(token string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.byID, token)
+}
+
+func (r *progressRoutes) deliver(p *sdk.ProgressNotificationParams) {
+	r.mu.Lock()
+	fn := r.byID[fmt.Sprint(p.ProgressToken)]
+	r.mu.Unlock()
+	if fn != nil {
+		fn(Progress{Progress: p.Progress, Total: p.Total, Message: p.Message})
+	}
 }
 
 // Options tunes how Connect dials a target.
@@ -69,7 +110,12 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 		return nil, err
 	}
 	rec := &recorder{}
-	client := sdk.NewClient(&sdk.Implementation{Name: "mctop", Version: "dev"}, notifyOptions(opts.Notify))
+	routes := &progressRoutes{}
+	copts := notifyOptions(opts.Notify)
+	copts.ProgressNotificationHandler = func(_ context.Context, r *sdk.ProgressNotificationClientRequest) {
+		routes.deliver(r.Params)
+	}
+	client := sdk.NewClient(&sdk.Implementation{Name: "mctop", Version: "dev"}, copts)
 	if opts.Notify == nil {
 		transport = &sdk.LoggingTransport{Transport: transport, Writer: rec}
 	}
@@ -77,12 +123,12 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 	if err != nil {
 		return nil, err
 	}
-	return &Client{sess: sess, rec: rec}, nil
+	return &Client{sess: sess, rec: rec, progress: routes}, nil
 }
 
 func notifyOptions(notify func(string, any)) *sdk.ClientOptions {
 	if notify == nil {
-		return nil
+		return &sdk.ClientOptions{}
 	}
 	return &sdk.ClientOptions{
 		ToolListChangedHandler: func(_ context.Context, r *sdk.ToolListChangedRequest) {
@@ -225,6 +271,20 @@ func (c *Client) Call(ctx context.Context, name string, args map[string]any) (*s
 		args = map[string]any{}
 	}
 	return c.sess.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: args})
+}
+
+func (c *Client) CallWithProgress(ctx context.Context, name string, args map[string]any, onProgress func(Progress)) (*sdk.CallToolResult, error) {
+	if onProgress == nil {
+		return c.Call(ctx, name, args)
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+	token := c.progress.add(onProgress)
+	defer c.progress.remove(token)
+	params := &sdk.CallToolParams{Name: name, Arguments: args}
+	params.SetProgressToken(token)
+	return c.sess.CallTool(ctx, params)
 }
 
 // ReadResource fetches a resource's contents by URI.

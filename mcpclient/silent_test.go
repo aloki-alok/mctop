@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sync"
 	"testing"
 	"time"
 )
@@ -25,7 +26,11 @@ func serveIgnoringUnknownMethods() {
 			ID     json.RawMessage `json:"id"`
 			Method string          `json:"method"`
 			Params struct {
+				Name      string          `json:"name"`
 				Arguments json.RawMessage `json:"arguments"`
+				Meta      struct {
+					ProgressToken any `json:"progressToken"`
+				} `json:"_meta"`
 			} `json:"params"`
 		}
 		if json.Unmarshal(in.Bytes(), &msg) != nil {
@@ -42,6 +47,13 @@ func serveIgnoringUnknownMethods() {
 				out, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "error": map[string]any{"code": -32602, "message": "Invalid input: expected record, received null"}})
 				fmt.Println(string(out))
 				continue
+			}
+			if msg.Params.Name == "slow" && msg.Params.Meta.ProgressToken != nil {
+				for i, m := range []string{"gathering", "writing"} {
+					out, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "notifications/progress", "params": map[string]any{"progressToken": msg.Params.Meta.ProgressToken, "progress": i + 1, "total": 2, "message": m}})
+					fmt.Println(string(out))
+				}
+				time.Sleep(200 * time.Millisecond)
 			}
 			result = map[string]any{"content": []any{map[string]any{"type": "text", "text": "pong"}}}
 		default:
@@ -95,5 +107,37 @@ func TestCallWithoutArgumentsSendsAnEmptyObject(t *testing.T) {
 	}
 	if got := RenderResult(res); got != "pong" {
 		t.Fatalf("result = %q", got)
+	}
+}
+
+func TestCallWithProgressReportsEachStep(t *testing.T) {
+	t.Setenv("MCTOP_SILENT_SERVER", "1")
+	defer func(old time.Duration) { discoverBudget = old }(discoverBudget)
+	discoverBudget = 300 * time.Millisecond
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c, err := Connect(ctx, os.Args[0], Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	var mu sync.Mutex
+	var got []Progress
+	res, err := c.CallWithProgress(ctx, "slow", nil, func(p Progress) {
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, p)
+	})
+	if err != nil || RenderResult(res) != "pong" {
+		t.Fatalf("call: %v %v", res, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 || got[0].Message != "gathering" || got[1].Progress != 2 || got[1].Total != 2 {
+		t.Fatalf("progress = %+v, want gathering 1/2 then writing 2/2", got)
+	}
+	if _, err := c.CallWithProgress(ctx, "ping", nil, nil); err != nil {
+		t.Fatalf("a nil progress callback must be allowed: %v", err)
 	}
 }

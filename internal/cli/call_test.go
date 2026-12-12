@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"github.com/aloki-alok/mctop/mcpclient"
+	"strings"
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -36,5 +38,23 @@ func TestCallJSONArgsAreLeftAlone(t *testing.T) {
 	args, _ := parseToolArgs(raw)
 	if got := textByType(args, raw, tool)["text"]; got != float64(240) {
 		t.Errorf("--json is sent exactly as written, got %v (%T)", got, got)
+	}
+}
+
+func TestProgressLineReadsAsAStatus(t *testing.T) {
+	cases := []struct {
+		p    mcpclient.Progress
+		want string
+	}{
+		{mcpclient.Progress{Progress: 2, Total: 3, Message: "Gathering sources"}, "2/3  Gathering sources"},
+		{mcpclient.Progress{Progress: 2, Total: 3}, "2/3"},
+		{mcpclient.Progress{Progress: 0.5, Total: 1}, "50%"},
+		{mcpclient.Progress{Progress: 7}, "7  "},
+		{mcpclient.Progress{Progress: 4, Message: "rows"}, "4  rows"},
+	}
+	for _, c := range cases {
+		if got := progressLine(c.p); got != strings.TrimSpace(c.want) {
+			t.Errorf("progressLine(%+v) = %q, want %q", c.p, got, strings.TrimSpace(c.want))
+		}
 	}
 }
