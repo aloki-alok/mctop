@@ -54,8 +54,36 @@ func newServer() *sdk.Server {
 		}}, nil
 	})
 
+	s.AddResource(&sdk.Resource{URI: "ui://demo/counter", Name: "counter", Description: "An MCP App: a counter widget.", MIMEType: "text/html;profile=mcp-app"},
+		func(_ context.Context, req *sdk.ReadResourceRequest) (*sdk.ReadResourceResult, error) {
+			return &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{{URI: req.Params.URI, MIMEType: "text/html;profile=mcp-app", Text: counterApp}}}, nil
+		})
+
+	s.AddResource(&sdk.Resource{URI: "docs://demo/readme", Name: "readme", Description: "How to use this demo server.", MIMEType: "text/markdown"},
+		func(_ context.Context, req *sdk.ReadResourceRequest) (*sdk.ReadResourceResult, error) {
+			return &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{{URI: req.Params.URI, MIMEType: "text/markdown", Text: readme}}}, nil
+		})
+
 	return s
 }
+
+const counterApp = `<!doctype html>
+<html>
+  <body>
+    <p>Count: <span id="n">0</span></p>
+    <button id="up">Add one</button>
+    <script>
+      let n = 0;
+      document.getElementById("up").addEventListener("click", () => {
+        n += 1;
+        document.getElementById("n").textContent = n;
+        window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notify", params: { n } }, "*");
+      });
+    </script>
+  </body>
+</html>`
+
+const readme = "# mctop demo server\n\nTwo tools, `echo` and `add`, one prompt, and two resources.\n\n- **counter** is an MCP App, shown as its HTML source.\n- **readme** is this note.\n"
 
 func requireToken(token string, next http.Handler) http.Handler {
 	if token == "" {
