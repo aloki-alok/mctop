@@ -29,7 +29,7 @@ type Report struct {
 }
 
 func Readiness(d *Discovery) Report {
-	r := Report{Server: d.Server, NeedsSignIn: d.Challenged || d.PRM != nil}
+	r := Report{Server: d.Server, NeedsSignIn: d.Challenged || d.PRM != nil || d.Legacy}
 	if !r.NeedsSignIn {
 		return r
 	}
@@ -37,11 +37,13 @@ func Readiness(d *Discovery) Report {
 
 	add(challengeCheck(d))
 	add(prmCheck(d))
-	if d.PRM == nil {
-		add(claudeCheck(r.Checks))
+	switch {
+	case d.PRM != nil:
+		add(resourceCheck(d))
+	case !d.Legacy:
+		add(claudeCheck(r.Checks, false))
 		return r
 	}
-	add(resourceCheck(d))
 	add(asCheck(d))
 	if d.AS != nil {
 		add(dcrCheck(d.AS.RegistrationEndpoint != ""))
@@ -49,11 +51,19 @@ func Readiness(d *Discovery) Report {
 		add(registrationCheck(d.AS.RegistrationEndpoint != "" || cimdUsable(d)))
 		add(pkceCheck(slices.Contains(d.AS.CodeChallengeMethodsSupported, "S256")))
 		add(httpsCheck(d))
-		add(offlineCheck(slices.Contains(d.PRM.ScopesSupported, "offline_access") || slices.Contains(d.AS.ScopesSupported, "offline_access")))
+		add(refreshCheck(slices.Contains(prmScopes(d), "offline_access") || slices.Contains(d.AS.ScopesSupported, "offline_access"),
+			slices.Contains(d.AS.GrantTypesSupported, "refresh_token")))
 		add(issCheck(d.AS.AuthorizationResponseIssParameterSupported))
 	}
-	add(claudeCheck(r.Checks))
+	add(claudeCheck(r.Checks, d.Legacy))
 	return r
+}
+
+func prmScopes(d *Discovery) []string {
+	if d.PRM == nil {
+		return nil
+	}
+	return d.PRM.ScopesSupported
 }
 
 func cimdUsable(d *Discovery) bool {
@@ -74,8 +84,12 @@ func challengeCheck(d *Discovery) Check {
 }
 
 func prmCheck(d *Discovery) Check {
-	if d.PRM != nil {
+	switch {
+	case d.PRM != nil:
 		return Check{ID: "protected-resource", Status: Pass, Message: "protected resource metadata at " + d.PRMURL}
+	case d.Legacy:
+		return Check{ID: "protected-resource", Status: Warn, Message: "no protected resource metadata; clients fall back to the 2025-03-26 rule that the server origin is the authorization server",
+			Fix: "serve RFC 9728 metadata at /.well-known/oauth-protected-resource/<mcp path>; current clients look there first"}
 	}
 	return Check{ID: "protected-resource", Status: Fail, Message: "no protected resource metadata (" + d.PRMError + ")",
 		Fix: "serve RFC 9728 metadata at /.well-known/oauth-protected-resource/<mcp path>"}
@@ -160,12 +174,17 @@ func httpsCheck(d *Discovery) Check {
 	return Check{ID: "https", Status: Pass, Message: "token and authorization endpoints use HTTPS"}
 }
 
-func offlineCheck(ok bool) Check {
-	if ok {
-		return Check{ID: "offline-access", Status: Pass, Message: "offline_access offered, so clients get refresh tokens"}
+func refreshCheck(offline, grant bool) Check {
+	switch {
+	case offline && grant:
+		return Check{ID: "refresh", Status: Pass, Message: "refresh_token grant and offline_access scope offered"}
+	case grant:
+		return Check{ID: "refresh", Status: Pass, Message: "refresh_token grant offered; offline_access is not listed"}
+	case offline:
+		return Check{ID: "refresh", Status: Pass, Message: "offline_access scope offered"}
 	}
-	return Check{ID: "offline-access", Status: Warn, Message: "offline_access not in scopes_supported, so users sign in again when the access token expires",
-		Fix: `list "offline_access" in scopes_supported and issue refresh tokens`}
+	return Check{ID: "refresh", Status: Warn, Message: "no refresh_token grant and no offline_access scope, so users sign in again when the access token expires",
+		Fix: `list "refresh_token" in grant_types_supported, or "offline_access" in scopes_supported, and issue refresh tokens`}
 }
 
 func issCheck(ok bool) Check {
@@ -186,16 +205,23 @@ var claudeNeeds = []struct{ id, need string }{
 	{"registration", "DCR or client ID metadata documents"},
 }
 
-func claudeCheck(checks []Check) Check {
+func claudeCheck(checks []Check, legacy bool) Check {
 	got := make(map[string]Status, len(checks))
 	for _, c := range checks {
 		got[c.ID] = c.Status
 	}
 	for _, n := range claudeNeeds {
+		if legacy && (n.id == "protected-resource" || n.id == "challenge" || n.id == "resource-match") {
+			continue
+		}
 		if s, ok := got[n.id]; !ok || s != Pass {
 			return Check{ID: "claude.ai", Status: Fail, Message: "claude.ai cannot sign in: it needs " + n.need,
 				Fix: "fix the " + n.id + " check above"}
 		}
+	}
+	if legacy {
+		return Check{ID: "claude.ai", Status: Warn, Message: "claude.ai may sign in through the 2025-03-26 fallback, but its connector docs list protected resource metadata as required",
+			Fix: "fix the protected-resource check above"}
 	}
 	return Check{ID: "claude.ai", Status: Pass, Message: "the server advertises everything claude.ai needs to sign in (from metadata; no sign-in was tried)"}
 }

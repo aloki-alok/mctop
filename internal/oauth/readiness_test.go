@@ -97,13 +97,18 @@ func TestReadinessFindings(t *testing.T) {
 		{"no S256 pkce", func(d *Discovery) {
 			d.AS.CodeChallengeMethodsSupported = []string{"plain"}
 		}, "pkce", Fail, Fail},
-		{"no offline_access means no refresh", func(d *Discovery) {
+		{"no offline_access and no refresh_token grant", func(d *Discovery) {
 			d.PRM.ScopesSupported = []string{"read"}
-		}, "offline-access", Warn, Pass},
+			d.AS.GrantTypesSupported = []string{"authorization_code"}
+		}, "refresh", Warn, Pass},
+		{"refresh_token grant without offline_access", func(d *Discovery) {
+			d.PRM.ScopesSupported = []string{"read"}
+			d.AS.GrantTypesSupported = []string{"authorization_code", "refresh_token"}
+		}, "refresh", Pass, Pass},
 		{"offline_access listed by the auth server counts", func(d *Discovery) {
 			d.PRM.ScopesSupported = nil
 			d.AS.ScopesSupported = []string{"offline_access"}
-		}, "offline-access", Pass, Pass},
+		}, "refresh", Pass, Pass},
 		{"no iss parameter", func(d *Discovery) {
 			d.AS.AuthorizationResponseIssParameterSupported = false
 		}, "iss", Warn, Pass},
@@ -114,6 +119,14 @@ func TestReadinessFindings(t *testing.T) {
 			d.PRM, d.PRMURL, d.AS, d.Issuer = nil, "", nil, ""
 			d.PRMError = "https://api.example.com/.well-known/oauth-protected-resource: 404 Not Found"
 		}, "protected-resource", Fail, Fail},
+		{"2025-03-26 fallback to the server origin", func(d *Discovery) {
+			d.PRM, d.PRMURL, d.ResourceMetadataURL = nil, "", ""
+			d.Legacy, d.Issuer = true, "https://api.example.com"
+			d.AS.Issuer = "https://api.example.com"
+			d.AS.AuthorizationEndpoint = "https://api.example.com/authorize"
+			d.AS.TokenEndpoint = "https://api.example.com/token"
+			d.AS.RegistrationEndpoint = "https://api.example.com/register"
+		}, "protected-resource", Warn, Warn},
 		{"auth server metadata missing", func(d *Discovery) {
 			d.AS = nil
 			d.ASError = "no authorization server metadata at https://auth.example.com"

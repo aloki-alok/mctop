@@ -21,6 +21,7 @@ type Discovery struct {
 	PRMURL              string                             `json:"prm_url,omitempty"`
 	PRM                 *oauthex.ProtectedResourceMetadata `json:"protected_resource,omitempty"`
 	PRMError            string                             `json:"prm_error,omitempty"`
+	Legacy              bool                               `json:"legacy_origin_auth_server,omitempty"`
 	Issuer              string                             `json:"issuer,omitempty"`
 	AS                  *oauthex.AuthServerMeta            `json:"authorization_server,omitempty"`
 	ASError             string                             `json:"authorization_server_error,omitempty"`
@@ -46,11 +47,15 @@ func Discover(ctx context.Context, server string, c *http.Client) (*Discovery, e
 		d.PRMURL, d.PRM = u, prm
 		break
 	}
-	if d.PRM == nil {
+	switch {
+	case d.PRM == nil:
 		d.PRMError = strings.Join(tried, "; ")
+		origin, _ := originOf(server)
+		if as, err := auth.GetAuthServerMetadata(ctx, origin, c); err == nil && as != nil {
+			d.Legacy, d.Issuer, d.AS = true, origin, as
+		}
 		return d, nil
-	}
-	if len(d.PRM.AuthorizationServers) == 0 {
+	case len(d.PRM.AuthorizationServers) == 0:
 		d.ASError = "protected resource metadata lists no authorization servers"
 		return d, nil
 	}

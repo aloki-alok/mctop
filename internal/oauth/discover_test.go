@@ -12,6 +12,7 @@ type fakeAuth struct {
 	header  bool
 	open    bool
 	prmPath string
+	asPath  string
 }
 
 func (f fakeAuth) start(t *testing.T) *httptest.Server {
@@ -36,10 +37,14 @@ func (f fakeAuth) start(t *testing.T) *httptest.Server {
 			})
 		})
 	}
-	mux.HandleFunc("/.well-known/oauth-authorization-server/tenant", func(w http.ResponseWriter, r *http.Request) {
+	asPath, issuerPath := "/.well-known/oauth-authorization-server/tenant", "/tenant"
+	if f.asPath != "" {
+		asPath, issuerPath = f.asPath, ""
+	}
+	mux.HandleFunc(asPath, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"issuer":                           base + "/tenant",
+			"issuer":                           base + issuerPath,
 			"authorization_endpoint":           base + "/tenant/authorize",
 			"token_endpoint":                   base + "/tenant/token",
 			"code_challenge_methods_supported": []string{"S256"},
@@ -84,6 +89,17 @@ func TestDiscoverFallsBackToTheRootWellKnown(t *testing.T) {
 	}
 	if d.PRMURL != s.URL+"/.well-known/oauth-protected-resource" {
 		t.Fatalf("root well-known not used: %+v", d)
+	}
+}
+
+func TestDiscoverFallsBackToTheServerOriginAsAuthServer(t *testing.T) {
+	s := fakeAuth{asPath: "/.well-known/oauth-authorization-server"}.start(t)
+	d, err := Discover(context.Background(), s.URL+"/mcp", s.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.PRM != nil || !d.Legacy || d.AS == nil || d.Issuer != s.URL {
+		t.Fatalf("origin fallback not used: %+v", d)
 	}
 }
 
