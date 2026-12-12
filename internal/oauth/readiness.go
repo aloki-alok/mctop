@@ -1,0 +1,211 @@
+package oauth
+
+import (
+	"net"
+	"net/url"
+	"slices"
+	"strings"
+)
+
+type Status string
+
+const (
+	Pass Status = "pass"
+	Warn Status = "warn"
+	Fail Status = "fail"
+)
+
+type Check struct {
+	ID      string `json:"id"`
+	Status  Status `json:"status"`
+	Message string `json:"message"`
+	Fix     string `json:"fix,omitempty"`
+}
+
+type Report struct {
+	Server      string  `json:"server"`
+	NeedsSignIn bool    `json:"needs_sign_in"`
+	Checks      []Check `json:"checks"`
+}
+
+func Readiness(d *Discovery) Report {
+	r := Report{Server: d.Server, NeedsSignIn: d.Challenged || d.PRM != nil}
+	if !r.NeedsSignIn {
+		return r
+	}
+	add := func(c Check) { r.Checks = append(r.Checks, c) }
+
+	add(challengeCheck(d))
+	add(prmCheck(d))
+	if d.PRM == nil {
+		add(claudeCheck(r.Checks))
+		return r
+	}
+	add(resourceCheck(d))
+	add(asCheck(d))
+	if d.AS != nil {
+		add(dcrCheck(d.AS.RegistrationEndpoint != ""))
+		add(cimdCheck(d.AS.ClientIDMetadataDocumentSupported, slices.Contains(d.AS.TokenEndpointAuthMethodsSupported, "none")))
+		add(registrationCheck(d.AS.RegistrationEndpoint != "" || cimdUsable(d)))
+		add(pkceCheck(slices.Contains(d.AS.CodeChallengeMethodsSupported, "S256")))
+		add(httpsCheck(d))
+		add(offlineCheck(slices.Contains(d.PRM.ScopesSupported, "offline_access") || slices.Contains(d.AS.ScopesSupported, "offline_access")))
+		add(issCheck(d.AS.AuthorizationResponseIssParameterSupported))
+	}
+	add(claudeCheck(r.Checks))
+	return r
+}
+
+func cimdUsable(d *Discovery) bool {
+	return d.AS.ClientIDMetadataDocumentSupported && slices.Contains(d.AS.TokenEndpointAuthMethodsSupported, "none")
+}
+
+func challengeCheck(d *Discovery) Check {
+	switch {
+	case d.Challenged && d.ResourceMetadataURL != "":
+		return Check{ID: "challenge", Status: Pass, Message: "401 names its metadata: " + d.ResourceMetadataURL}
+	case d.Challenged:
+		return Check{ID: "challenge", Status: Warn, Message: "401 has no resource_metadata in WWW-Authenticate",
+			Fix: `answer 401 with WWW-Authenticate: Bearer resource_metadata="<url of your protected resource metadata>"`}
+	default:
+		return Check{ID: "challenge", Status: Warn, Message: "an unauthenticated request was not answered with 401",
+			Fix: "answer requests without a token with 401 and a WWW-Authenticate header, so clients know to sign in"}
+	}
+}
+
+func prmCheck(d *Discovery) Check {
+	if d.PRM != nil {
+		return Check{ID: "protected-resource", Status: Pass, Message: "protected resource metadata at " + d.PRMURL}
+	}
+	return Check{ID: "protected-resource", Status: Fail, Message: "no protected resource metadata (" + d.PRMError + ")",
+		Fix: "serve RFC 9728 metadata at /.well-known/oauth-protected-resource/<mcp path>"}
+}
+
+func resourceCheck(d *Discovery) Check {
+	if d.PRM.Resource == d.Server {
+		return Check{ID: "resource-match", Status: Pass, Message: "resource is the server URL"}
+	}
+	return Check{ID: "resource-match", Status: Fail, Message: "resource is " + quote(d.PRM.Resource) + ", not the server URL " + quote(d.Server),
+		Fix: `set "resource" to exactly ` + quote(d.Server)}
+}
+
+func asCheck(d *Discovery) Check {
+	if d.AS != nil {
+		return Check{ID: "auth-server", Status: Pass, Message: "authorization server metadata for " + d.Issuer}
+	}
+	return Check{ID: "auth-server", Status: Fail, Message: d.ASError,
+		Fix: "serve RFC 8414 metadata at /.well-known/oauth-authorization-server on the issuer, with an issuer value that matches"}
+}
+
+func dcrCheck(ok bool) Check {
+	if ok {
+		return Check{ID: "dcr", Status: Pass, Message: "dynamic client registration offered"}
+	}
+	return Check{ID: "dcr", Status: Warn, Message: "no registration_endpoint, so clients cannot register themselves with DCR",
+		Fix: "offer RFC 7591 registration, or rely on client ID metadata documents"}
+}
+
+func cimdCheck(supported, none bool) Check {
+	switch {
+	case supported && none:
+		return Check{ID: "cimd", Status: Pass, Message: "client ID metadata documents accepted"}
+	case supported:
+		return Check{ID: "cimd", Status: Warn, Message: `client ID metadata documents are on, but "none" is missing from token_endpoint_auth_methods_supported, so public clients skip them`,
+			Fix: `add "none" to token_endpoint_auth_methods_supported`}
+	default:
+		return Check{ID: "cimd", Status: Warn, Message: "client ID metadata documents not offered",
+			Fix: "set client_id_metadata_document_supported: true and accept an https client_id URL"}
+	}
+}
+
+func registrationCheck(ok bool) Check {
+	if ok {
+		return Check{ID: "registration", Status: Pass, Message: "a new client can register without a person"}
+	}
+	return Check{ID: "registration", Status: Fail, Message: "a new client cannot register: no DCR and no usable client ID metadata documents",
+		Fix: "offer DCR or client ID metadata documents; otherwise every user must paste a client ID by hand"}
+}
+
+func pkceCheck(ok bool) Check {
+	if ok {
+		return Check{ID: "pkce", Status: Pass, Message: "PKCE S256 advertised"}
+	}
+	return Check{ID: "pkce", Status: Fail, Message: "S256 is missing from code_challenge_methods_supported",
+		Fix: `advertise "code_challenge_methods_supported": ["S256"]`}
+}
+
+func httpsCheck(d *Discovery) Check {
+	endpoints := []string{d.AS.AuthorizationEndpoint, d.AS.TokenEndpoint}
+	if d.AS.RegistrationEndpoint != "" {
+		endpoints = append(endpoints, d.AS.RegistrationEndpoint)
+	}
+	var plain, loop []string
+	for _, e := range endpoints {
+		u, err := url.Parse(e)
+		switch {
+		case err != nil || u.Scheme == "https":
+		case isLoopback(u.Hostname()):
+			loop = append(loop, e)
+		default:
+			plain = append(plain, e)
+		}
+	}
+	switch {
+	case len(plain) > 0:
+		return Check{ID: "https", Status: Fail, Message: "not HTTPS: " + strings.Join(plain, ", "), Fix: "serve every OAuth endpoint over HTTPS"}
+	case len(loop) > 0:
+		return Check{ID: "https", Status: Warn, Message: "loopback HTTP, so only local clients can sign in: " + strings.Join(loop, ", "),
+			Fix: "use a public HTTPS URL before hosted clients like claude.ai connect"}
+	}
+	return Check{ID: "https", Status: Pass, Message: "token and authorization endpoints use HTTPS"}
+}
+
+func offlineCheck(ok bool) Check {
+	if ok {
+		return Check{ID: "offline-access", Status: Pass, Message: "offline_access offered, so clients get refresh tokens"}
+	}
+	return Check{ID: "offline-access", Status: Warn, Message: "offline_access not in scopes_supported, so users sign in again when the access token expires",
+		Fix: `list "offline_access" in scopes_supported and issue refresh tokens`}
+}
+
+func issCheck(ok bool) Check {
+	if ok {
+		return Check{ID: "iss", Status: Pass, Message: "RFC 9207 iss returned with the code"}
+	}
+	return Check{ID: "iss", Status: Warn, Message: "RFC 9207 iss not advertised, so clients cannot rule out a mix-up attack",
+		Fix: "return iss in the authorization response and set authorization_response_iss_parameter_supported: true"}
+}
+
+var claudeNeeds = []struct{ id, need string }{
+	{"protected-resource", "protected resource metadata"},
+	{"challenge", "a 401 that names resource_metadata"},
+	{"resource-match", "a resource value equal to the server URL"},
+	{"auth-server", "authorization server metadata"},
+	{"pkce", "PKCE S256"},
+	{"https", "public HTTPS endpoints"},
+	{"registration", "DCR or client ID metadata documents"},
+}
+
+func claudeCheck(checks []Check) Check {
+	got := make(map[string]Status, len(checks))
+	for _, c := range checks {
+		got[c.ID] = c.Status
+	}
+	for _, n := range claudeNeeds {
+		if s, ok := got[n.id]; !ok || s != Pass {
+			return Check{ID: "claude.ai", Status: Fail, Message: "claude.ai cannot sign in: it needs " + n.need,
+				Fix: "fix the " + n.id + " check above"}
+		}
+	}
+	return Check{ID: "claude.ai", Status: Pass, Message: "the server advertises everything claude.ai needs to sign in (from metadata; no sign-in was tried)"}
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func quote(s string) string { return `"` + s + `"` }

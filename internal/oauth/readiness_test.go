@@ -1,0 +1,149 @@
+package oauth
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/oauthex"
+)
+
+const srv = "https://api.example.com/mcp"
+
+func readyDiscovery() *Discovery {
+	return &Discovery{
+		Server:              srv,
+		Challenged:          true,
+		ResourceMetadataURL: "https://api.example.com/.well-known/oauth-protected-resource/mcp",
+		PRMURL:              "https://api.example.com/.well-known/oauth-protected-resource/mcp",
+		PRM: &oauthex.ProtectedResourceMetadata{
+			Resource:             srv,
+			AuthorizationServers: []string{"https://auth.example.com"},
+			ScopesSupported:      []string{"read", "offline_access"},
+		},
+		Issuer: "https://auth.example.com",
+		AS: &oauthex.AuthServerMeta{
+			Issuer:                                     "https://auth.example.com",
+			AuthorizationEndpoint:                      "https://auth.example.com/authorize",
+			TokenEndpoint:                              "https://auth.example.com/token",
+			RegistrationEndpoint:                       "https://auth.example.com/register",
+			CodeChallengeMethodsSupported:              []string{"S256"},
+			TokenEndpointAuthMethodsSupported:          []string{"none", "client_secret_post"},
+			ClientIDMetadataDocumentSupported:          true,
+			AuthorizationResponseIssParameterSupported: true,
+		},
+	}
+}
+
+func statusOf(t *testing.T, r Report, id string) Check {
+	t.Helper()
+	for _, c := range r.Checks {
+		if c.ID == id {
+			return c
+		}
+	}
+	t.Fatalf("no %q check in %+v", id, r.Checks)
+	return Check{}
+}
+
+func TestReadinessServerWithoutSignIn(t *testing.T) {
+	r := Readiness(&Discovery{Server: srv})
+	if r.NeedsSignIn || len(r.Checks) != 0 {
+		t.Fatalf("open server should need no sign-in and no checks: %+v", r)
+	}
+}
+
+func TestReadinessReadyServerPassesEverything(t *testing.T) {
+	r := Readiness(readyDiscovery())
+	if !r.NeedsSignIn {
+		t.Fatal("challenged server needs sign-in")
+	}
+	for _, c := range r.Checks {
+		if c.Status != Pass {
+			t.Errorf("%s: %s %s", c.ID, c.Status, c.Message)
+		}
+	}
+}
+
+func TestReadinessFindings(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(*Discovery)
+		id     string
+		want   Status
+		claude Status
+	}{
+		{"no registration at all", func(d *Discovery) {
+			d.AS.RegistrationEndpoint = ""
+			d.AS.ClientIDMetadataDocumentSupported = false
+		}, "registration", Fail, Fail},
+		{"dcr only still lets claude.ai in", func(d *Discovery) {
+			d.AS.ClientIDMetadataDocumentSupported = false
+		}, "cimd", Warn, Pass},
+		{"cimd without the none auth method is unusable", func(d *Discovery) {
+			d.AS.TokenEndpointAuthMethodsSupported = []string{"client_secret_basic"}
+		}, "cimd", Warn, Pass},
+		{"cimd only still lets claude.ai in", func(d *Discovery) {
+			d.AS.RegistrationEndpoint = ""
+		}, "dcr", Warn, Pass},
+		{"resource does not match the server url", func(d *Discovery) {
+			d.PRM.Resource = "https://api.example.com"
+		}, "resource-match", Fail, Fail},
+		{"token endpoint over plain http", func(d *Discovery) {
+			d.AS.TokenEndpoint = "http://auth.example.com/token"
+		}, "https", Fail, Fail},
+		{"loopback http is only a warning", func(d *Discovery) {
+			d.AS.TokenEndpoint = "http://127.0.0.1:9000/token"
+		}, "https", Warn, Fail},
+		{"no S256 pkce", func(d *Discovery) {
+			d.AS.CodeChallengeMethodsSupported = []string{"plain"}
+		}, "pkce", Fail, Fail},
+		{"no offline_access means no refresh", func(d *Discovery) {
+			d.PRM.ScopesSupported = []string{"read"}
+		}, "offline-access", Warn, Pass},
+		{"offline_access listed by the auth server counts", func(d *Discovery) {
+			d.PRM.ScopesSupported = nil
+			d.AS.ScopesSupported = []string{"offline_access"}
+		}, "offline-access", Pass, Pass},
+		{"no iss parameter", func(d *Discovery) {
+			d.AS.AuthorizationResponseIssParameterSupported = false
+		}, "iss", Warn, Pass},
+		{"401 without resource_metadata", func(d *Discovery) {
+			d.ResourceMetadataURL = ""
+		}, "challenge", Warn, Fail},
+		{"no protected resource metadata", func(d *Discovery) {
+			d.PRM, d.PRMURL, d.AS, d.Issuer = nil, "", nil, ""
+			d.PRMError = "https://api.example.com/.well-known/oauth-protected-resource: 404 Not Found"
+		}, "protected-resource", Fail, Fail},
+		{"auth server metadata missing", func(d *Discovery) {
+			d.AS = nil
+			d.ASError = "no authorization server metadata at https://auth.example.com"
+		}, "auth-server", Fail, Fail},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := readyDiscovery()
+			tc.mutate(d)
+			r := Readiness(d)
+			if c := statusOf(t, r, tc.id); c.Status != tc.want {
+				t.Fatalf("%s: got %s (%s), want %s", tc.id, c.Status, c.Message, tc.want)
+			}
+			if c := statusOf(t, r, "claude.ai"); c.Status != tc.claude {
+				t.Fatalf("claude.ai: got %s (%s), want %s", c.Status, c.Message, tc.claude)
+			}
+			for _, c := range r.Checks {
+				if c.Status != Pass && c.Fix == "" {
+					t.Errorf("%s is %s but has no fix", c.ID, c.Status)
+				}
+			}
+		})
+	}
+}
+
+func TestReadinessClaudeNamesTheFirstBlocker(t *testing.T) {
+	d := readyDiscovery()
+	d.AS.CodeChallengeMethodsSupported = nil
+	c := statusOf(t, Readiness(d), "claude.ai")
+	if !strings.Contains(c.Message, "S256") {
+		t.Fatalf("claude.ai verdict should name the blocker: %q", c.Message)
+	}
+}
