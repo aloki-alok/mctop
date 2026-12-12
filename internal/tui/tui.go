@@ -122,6 +122,7 @@ func (m model) dispatch(title string, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 }
 
 func New(ctx context.Context, server string, client *mcpclient.Client, tools []*sdk.Tool, resources []*sdk.Resource, prompts []*sdk.Prompt, onCall CallHook) tea.Model {
+	markdownStyle()
 	return model{ctx: ctx, server: server, client: client, tools: tools, resources: resources, prompts: prompts, onCall: onCall, vim: config.Load().Vim, vp: viewport.New(0, 0), traceVP: viewport.New(0, 0), spin: newSpinner()}
 }
 

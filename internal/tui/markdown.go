@@ -3,8 +3,12 @@ package tui
 import (
 	"mime"
 	"strings"
+	"sync"
 
 	"github.com/charmbracelet/glamour"
+	"github.com/charmbracelet/glamour/ansi"
+	"github.com/charmbracelet/glamour/styles"
+	"github.com/charmbracelet/lipgloss"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -59,7 +63,7 @@ func renderMarkdown(src string, width int) string {
 		width = 80
 	}
 	r, err := glamour.NewTermRenderer(
-		glamour.WithAutoStyle(),
+		glamour.WithStyles(markdownStyle()),
 		glamour.WithWordWrap(width),
 	)
 	if err != nil {
@@ -71,3 +75,38 @@ func renderMarkdown(src string, width int) string {
 	}
 	return strings.Trim(out, "\n")
 }
+
+var markdownStyle = sync.OnceValue(func() ansi.StyleConfig {
+	dark := lipgloss.HasDarkBackground()
+	s := styles.LightStyleConfig
+	if dark {
+		s = styles.DarkStyleConfig
+	}
+	pick := func(c lipgloss.AdaptiveColor) *string {
+		v := c.Light
+		if dark {
+			v = c.Dark
+		}
+		return &v
+	}
+	no := false
+	s.Document.Color = pick(colText)
+	s.Heading.Color = pick(colText)
+	s.Heading.Bold = &no
+	s.H1.Prefix, s.H1.Suffix = "", ""
+	s.H1.Color, s.H1.BackgroundColor = pick(colAccent), nil
+	s.H1.Bold = &no
+	for _, h := range []*ansi.StyleBlock{&s.H2, &s.H3, &s.H4, &s.H5, &s.H6} {
+		h.Prefix = ""
+		h.Color = pick(colSubtle)
+	}
+	s.H2.Color = pick(colAccent)
+	s.Code.Prefix, s.Code.Suffix = "", ""
+	s.Code.Color, s.Code.BackgroundColor = pick(colGood), nil
+	s.Link.Color = pick(colGood)
+	s.LinkText.Color = pick(colGood)
+	s.BlockQuote.Color = pick(colSubtle)
+	s.Item.Color = pick(colText)
+	s.HorizontalRule.Color = pick(colBorder)
+	return s
+})
