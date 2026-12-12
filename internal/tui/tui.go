@@ -101,7 +101,7 @@ type model struct {
 	resultErr   error
 	elapsed     string
 	jsonView    bool
-	doc         bool
+	format      string
 	rows        []*object
 	rowEnvelope *object
 	rowsKey     string
@@ -140,7 +140,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.running = false
 		m.output, m.resultErr, m.elapsed = msg.output, msg.err, msg.elapsed
 		m.jsonView = false
-		m.doc = msg.doc
+		m.format = msg.format
 		m.rows, m.rowEnvelope, m.rowsKey, m.rowCursor, m.rowOpen = nil, nil, "", 0, false
 		if msg.err == nil && len(msg.output) <= maxPrettyBytes {
 			if v, e := decodeOrdered(msg.output); e == nil {
