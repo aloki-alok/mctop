@@ -1,0 +1,42 @@
+name: Bug report
+description: mctop did something wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: mctop version
+      description: The output of `mctop version`.
+      placeholder: mctop v0.22.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed mctop
+      options: [install script, Homebrew, go install, built from source]
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Target
+      description: The stdio command or server URL. Redact any token.
+  - type: textarea
+    id: trace
+    attributes:
+      label: Protocol trace
+      description: If a call behaved unexpectedly, press `T` in the TUI and paste the frames that matter. Redact any secret.
+      render: json
+  - type: input
+    id: os
+    attributes:
+      label: OS and architecture
+      placeholder: macOS 15, arm64

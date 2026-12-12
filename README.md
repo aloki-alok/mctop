@@ -3,13 +3,17 @@
 [![release](https://img.shields.io/github/v/release/aloki-alok/mctop?label=release)](https://github.com/aloki-alok/mctop/releases)
 [![ci](https://img.shields.io/github/actions/workflow/status/aloki-alok/mctop/ci.yml?branch=main&label=ci)](https://github.com/aloki-alok/mctop/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+[![go reference](https://pkg.go.dev/badge/github.com/aloki-alok/mctop.svg)](https://pkg.go.dev/github.com/aloki-alok/mctop/mcpclient)
+[![openssf scorecard](https://api.scorecard.dev/projects/github.com/aloki-alok/mctop/badge)](https://scorecard.dev/viewer/?uri=github.com/aloki-alok/mctop)
 
 A terminal client for MCP servers. Connect to any server, browse its tools,
 resources, and prompts, call them, and watch the result, without leaving the
 shell. Then assert the server's contract in CI so a renamed tool or a drifted
 schema fails the build instead of breaking an agent in production.
 
-Think `curl` and `k9s`, but for the Model Context Protocol.
+Think `curl` and `k9s`, but for the Model Context Protocol. Open source under
+MIT, one static binary for macOS, Linux and Windows, and contributions are
+welcome: start at [Contributing](#contributing).
 
 Looking for the memcached monitor? That is a different mctop. This one speaks MCP.
 
@@ -29,6 +33,21 @@ Looking for the memcached monitor? That is a different mctop. This one speaks MC
 - **Check sign-in**: `mctop auth <url>` shows whether clients can register and
   sign in to an OAuth server, claude.ai included, and what to fix.
 
+## When to use something else
+
+mctop does one job: drive and test one MCP server from a terminal. Reach for
+another tool when you need:
+
+- A browser UI, or rendered MCP Apps: the official
+  [MCP Inspector](https://github.com/modelcontextprotocol/inspector).
+- One endpoint in front of many servers: an MCP gateway. mctop talks to one
+  server at a time.
+- A new MCP server generated from an API:
+  [mcpify](https://github.com/aloki-alok/mcpify).
+- A scan of tool descriptions for prompt injection: a security scanner.
+
+The reasons are in [DESIGN.md](./DESIGN.md#2-non-goals-v1).
+
 ## Install
 
 ```
@@ -42,7 +61,9 @@ brew install aloki-alok/tap/mctop
 go install github.com/aloki-alok/mctop@latest
 ```
 
-Then `mctop upgrade` keeps it current, however you installed it.
+Then `mctop upgrade` keeps it current, however you installed it. On Windows,
+download the zip from the [releases page](https://github.com/aloki-alok/mctop/releases).
+Every release is signed. [SECURITY.md](./SECURITY.md#verify-a-release) shows how to verify one.
 
 ## Usage
 
@@ -671,12 +692,27 @@ go run ./examples/demoserver
 mctop ls http://localhost:8080/mcp
 ```
 
-## Project
+## Contributing
+
+mctop is built in the open, and pull requests are welcome.
+
+1. Find an issue labeled
+   [good first issue](https://github.com/aloki-alok/mctop/labels/good%20first%20issue)
+   or [help wanted](https://github.com/aloki-alok/mctop/labels/help%20wanted).
+   For anything else, open a
+   [discussion](https://github.com/aloki-alok/mctop/discussions) first, so the
+   design is agreed before you write code.
+2. Read [CONTRIBUTING.md](./CONTRIBUTING.md) to build, test and open the pull
+   request.
+3. Read [DESIGN.md](./DESIGN.md) and [the decision records](./docs/adr/) before
+   a large change. They say what mctop is and is not, and why.
+
+Other project files:
 
 - [CHANGELOG](./CHANGELOG.md): what changed in each release.
-- [CONTRIBUTING](./CONTRIBUTING.md): build, test, and open a pull request.
-- [SECURITY](./SECURITY.md): report a vulnerability privately.
+- [SECURITY](./SECURITY.md): report a vulnerability privately, and verify a release.
 - [CODE OF CONDUCT](./CODE_OF_CONDUCT.md): how we treat each other here.
+- [AGENTS.md](./AGENTS.md): the rules for coding agents that work on this repo.
 
 ## License
 
