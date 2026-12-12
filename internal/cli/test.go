@@ -14,7 +14,7 @@ import (
 func Test(args []string) int {
 	path, asJSON, err := parseTestArgs(args)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "usage: mctop test <spec.yaml> [--report json]")
+		fmt.Fprintln(os.Stderr, testUsage)
 		return 2
 	}
 

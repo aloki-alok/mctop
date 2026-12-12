@@ -14,7 +14,7 @@ import (
 
 func Login(args []string) int {
 	if len(args) != 1 || !isHTTP(args[0]) {
-		fmt.Fprintln(os.Stderr, "usage: mctop login <http(s) url>")
+		fmt.Fprintln(os.Stderr, loginUsage)
 		return 2
 	}
 	target := args[0]
@@ -32,12 +32,13 @@ func Login(args []string) int {
 		return 1
 	}
 	fmt.Println("logged in to", target)
+	fmt.Printf("next: mctop %s to explore it, or mctop ls %s to list its tools\n", target, target)
 	return 0
 }
 
 func Logout(args []string) int {
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: mctop logout <http(s) url>")
+		fmt.Fprintln(os.Stderr, logoutUsage)
 		return 2
 	}
 	if err := oauth.Delete(args[0]); err != nil {
@@ -60,7 +61,7 @@ func Auth(args []string) int {
 		rest = append(rest, args[i])
 	}
 	if len(rest) != 1 || !isHTTP(rest[0]) {
-		fmt.Fprintln(os.Stderr, "usage: mctop auth <http(s) url> [--report json]")
+		fmt.Fprintln(os.Stderr, authUsage)
 		return 2
 	}
 

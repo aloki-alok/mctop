@@ -24,7 +24,7 @@ func Record(args []string) int {
 		}
 	}
 	if len(rest) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: mctop record <target> [-o spec.yaml]")
+		fmt.Fprintln(os.Stderr, recordUsage)
 		return 2
 	}
 	if _, err := os.Stat(path); err == nil {
