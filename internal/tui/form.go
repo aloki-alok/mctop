@@ -44,6 +44,9 @@ func (m model) openArgsForm(args []Arg) model {
 	inputs := make([]formInput, len(args))
 	for i, a := range args {
 		ti := textinput.New()
+		ti.PlaceholderStyle = dim
+		ti.TextStyle = fg
+		ti.Cursor.Style = accent
 		ti.Placeholder = a.hint()
 		ti.Prompt = ""
 		inputs[i] = formInput{arg: a, input: ti}
@@ -380,13 +383,13 @@ func (m *model) ensureRowVisible() {
 func (m model) viewForm() string {
 	bh := m.bodyHeight()
 	body := lipgloss.NewStyle().Height(bh).MaxHeight(bh).Padding(1, 3).Render(m.formBody())
-	footer := m.rule() + "\n" + dim.Render("  tab field  ·  enter run  ·  esc back")
+	footer := m.rule() + "\n" + keyHints("tab", "field", "enter", "run", "esc", "back")
 	return m.layout(m.header(m.formName(), dim.Render("fill arguments")), body, footer)
 }
 
 func (m model) formBody() string {
 	if len(m.inputs) == 0 {
-		return dim.Render("this tool takes no arguments") + "\n\n" + accent.Render("enter") + dim.Render(" to run")
+		return dim.Render("this tool takes no arguments") + "\n\n" + accent.Render("enter to run")
 	}
 	var b strings.Builder
 	for i, fi := range m.inputs {
@@ -395,7 +398,7 @@ func (m model) formBody() string {
 			pointer = barS.Render("▌") + " "
 		}
 		plain := fi.arg.Name
-		styled := bold.Render(fi.arg.Name)
+		styled := fg.Render(fi.arg.Name)
 		if fi.arg.Required {
 			plain += "*"
 			styled += accent.Render("*")
@@ -411,9 +414,9 @@ func (m model) formBody() string {
 		b.WriteString("\n\n")
 	}
 	if m.formMsg != "" {
-		b.WriteString(red.Render(m.formMsg) + "\n\n")
+		b.WriteString(bad.Render(m.formMsg) + "\n\n")
 	}
-	b.WriteString(accent.Render("enter") + dim.Render(" to run"))
+	b.WriteString(accent.Render("enter to run"))
 	return b.String()
 }
 
@@ -425,7 +428,7 @@ const (
 func (m model) resultBody() string {
 	var b strings.Builder
 	if m.resultErr != nil {
-		b.WriteString(red.Render("  " + m.resultErr.Error()))
+		b.WriteString(bad.Render("  " + m.resultErr.Error()))
 		if m.output != "" {
 			b.WriteString("\n")
 		}
@@ -474,7 +477,7 @@ func (m model) rowPrefix(w int) string {
 		b.WriteString(humanObject(rest, w, 0))
 		b.WriteString("\n\n")
 	}
-	b.WriteString(accent.Bold(true).Render(humanLabel(m.rowsKey)) +
+	b.WriteString(fg.Render(humanLabel(m.rowsKey)) +
 		dim.Render(fmt.Sprintf("  (%d)", len(m.rows))) + "\n")
 	return b.String()
 }
@@ -519,25 +522,25 @@ func (m model) viewResult() string {
 	bh := m.bodyHeight()
 	if m.running {
 		body := lipgloss.NewStyle().Height(bh).MaxHeight(bh).Padding(1, 3).Render(m.spin.View() + dim.Render("running"))
-		footer := m.rule() + "\n" + dim.Render("  esc cancel")
+		footer := m.rule() + "\n" + keyHints("esc", "cancel")
 		return m.layout(m.header(m.resultTitle, dim.Render("calling")), body, footer)
 	}
-	status := green.Render("✓ ") + dim.Render(m.elapsed)
+	status := good.Render("✓ ") + dim.Render(m.elapsed)
 	if m.resultErr != nil {
-		status = red.Render("✗ ") + dim.Render(m.elapsed)
+		status = bad.Render("✗ ") + dim.Render(m.elapsed)
 	}
 	listNav := m.rows != nil && !m.jsonView && !m.rowOpen
-	var keys string
+	var keys []string
 	switch {
 	case listNav:
-		keys = "  ↑↓ select  ·  enter expand  ·  esc back  ·  r re-run"
+		keys = []string{"↑↓", "select", "enter", "expand", "esc", "back", "r", "re-run"}
 	case m.rowOpen:
-		keys = "  ↑↓ scroll  ·  esc back to list  ·  r re-run"
+		keys = []string{"↑↓", "scroll", "esc", "back to list", "r", "re-run"}
 	default:
-		keys = "  ↑↓ scroll  ·  esc back  ·  r re-run"
+		keys = []string{"↑↓", "scroll", "esc", "back", "r", "re-run"}
 	}
 	if m.formTool != nil || m.formPrompt != nil {
-		keys += "  ·  e edit"
+		keys = append(keys, "e", "edit")
 	}
 	switch {
 	case m.doc && !m.outputIsJSON():
@@ -545,15 +548,15 @@ func (m model) viewResult() string {
 		if m.jsonView {
 			to = "rendered"
 		}
-		keys += "  ·  t " + to
+		keys = append(keys, "t", to)
 	case m.outputIsJSON():
 		to := "json"
 		if m.jsonView {
 			to = "insight"
 		}
-		keys += "  ·  t " + to
+		keys = append(keys, "t", to)
 	}
-	keys += "  ·  y copy  ·  ? keys"
+	keys = append(keys, "y", "copy", "?", "keys")
 	pct := ""
 	if m.vp.TotalLineCount() > m.vp.Height {
 		pct = dim.Render(fmt.Sprintf("%d%%  ", int(m.vp.ScrollPercent()*100)))
@@ -563,13 +566,13 @@ func (m model) viewResult() string {
 		right = dim.Render(fmt.Sprintf("%d/%d  ", m.rowCursor+1, len(m.rows))) + pct
 	}
 	if m.yankSeq != "" {
-		right = green.Render("copied  ") + pct
+		right = good.Render("copied  ") + pct
 	}
 	title := m.resultTitle + " → result"
 	if m.rowOpen {
 		title = m.resultTitle + fmt.Sprintf(" → row %d", m.rowCursor+1)
 	}
-	footer := m.rule() + "\n" + m.spread(dim.Render(keys), right)
+	footer := m.rule() + "\n" + m.spread(keyHints(keys...), right)
 	return m.layout(m.header(title, status), m.vp.View(), footer)
 }
 

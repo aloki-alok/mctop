@@ -14,7 +14,7 @@ import (
 
 var timeNow = time.Now
 
-var urlStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("114")).Underline(true)
+var urlStyle = lipgloss.NewStyle().Foreground(colGood).Underline(true)
 
 func humanValue(v any, width, depth int) string {
 	switch x := v.(type) {
@@ -57,12 +57,12 @@ func humanObject(o *object, width, depth int) string {
 		parts = append(parts, renderFields(shorts, width))
 	}
 	for _, s := range sections {
-		title := accent.Bold(true).Render(humanLabel(s.key))
+		title := fg.Render(humanLabel(s.key))
 		var body string
 		if s.text != "" {
 			lines := strings.Split(wrapPlain(s.text, width-2), "\n")
 			for i := range lines {
-				lines[i] = green.Render(lines[i])
+				lines[i] = fg.Render(lines[i])
 			}
 			body = strings.Join(lines, "\n")
 		} else {
@@ -143,7 +143,7 @@ func renderFields(fields []field, width int) string {
 				break
 			}
 			f := fields[idx]
-			cell := accent.Render(padRight(f.label, labelW)) + "  " + f.value
+			cell := dim.Render(padRight(f.label, labelW)) + "  " + f.value
 			if c < cols-1 {
 				cell += strings.Repeat(" ", max(0, fieldW-ansi.StringWidth(cell)))
 			}
@@ -160,7 +160,7 @@ func formatField(key string, v any) string {
 		return dim.Render("—")
 	case bool:
 		if x {
-			return green.Render("✓ yes")
+			return good.Render("✓ yes")
 		}
 		return dim.Render("✗ no")
 	case json.Number:
@@ -178,7 +178,7 @@ func formatField(key string, v any) string {
 		if isURL(x) {
 			return urlStyle.Render(x)
 		}
-		return green.Render(x)
+		return fg.Render(x)
 	default:
 		return dim.Render(compact(v))
 	}
@@ -267,9 +267,9 @@ func formatStatus(v string) string {
 	style := jNum
 	switch strings.ToLower(v) {
 	case "active", "ok", "success", "succeeded", "healthy", "up", "enabled", "running", "online", "ready", "pass", "passed":
-		style = green
+		style = good
 	case "error", "failed", "failure", "down", "unhealthy", "disabled", "offline", "inactive", "stopped", "fail":
-		style = red
+		style = bad
 	}
 	return style.Render("● " + v)
 }
@@ -291,7 +291,7 @@ func formatTime(t time.Time) string {
 	if t.Hour() != 0 || t.Minute() != 0 {
 		date += " " + t.Format("15:04")
 	}
-	s := green.Render(date)
+	s := fg.Render(date)
 	if rel := relativeTime(timeNow(), t); rel != "" {
 		s += dim.Render("  (" + rel + ")")
 	}

@@ -34,9 +34,9 @@ func traceLine(f mcpclient.Frame) string {
 	arrow, label, style := "→", "sent", accent
 	switch f.Dir {
 	case mcpclient.Received:
-		arrow, label, style = "←", "received", green
+		arrow, label, style = "←", "received", good
 	case mcpclient.Failed:
-		arrow, label, style = "×", "error", red
+		arrow, label, style = "×", "error", bad
 	}
 	head := style.Render(arrow + " " + label)
 	if s := frameSummary(f.Data); s != "" {

@@ -236,7 +236,16 @@ func TestQuitReturnsCommand(t *testing.T) {
 
 func TestViewShowsToolNames(t *testing.T) {
 	out := testModel().View()
-	if !strings.Contains(out, "alpha") || !strings.Contains(out, "TOOLS (2)") {
+	if !strings.Contains(out, "alpha") || !strings.Contains(out, "tools 2") {
 		t.Fatalf("view missing expected content:\n%s", out)
+	}
+}
+
+func TestSelectedLongNameStaysOnOneRow(t *testing.T) {
+	m := testModel()
+	m.tools = append([]*sdk.Tool{{Name: strings.Repeat("x", 60)}}, m.tools...)
+	lines := strings.Split(stripANSI(m.leftPane(10)), "\n")
+	if !strings.Contains(lines[1], "xxx") || !strings.Contains(lines[2], "alpha") {
+		t.Fatalf("selected row wrapped:\n%s", strings.Join(lines, "\n"))
 	}
 }
