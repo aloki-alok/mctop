@@ -6,6 +6,10 @@ RUNS_ROOT="${MCTOP_RUNS_DIR:-$HOME/mctop-runs}"
 MAX_SERVERS="${MAX_SERVERS:-500}"
 PER_SERVER_TIMEOUT="${PER_SERVER_TIMEOUT:-120}"
 JOBS="${MCTOP_JOBS:-8}"
+case "$JOBS" in
+	''|*[!0-9]*) JOBS=8 ;;
+esac
+if [ "$JOBS" -lt 1 ]; then JOBS=1; fi
 REGISTRY_URL="${MCP_REGISTRY_URL:-https://registry.modelcontextprotocol.io/v0/servers}"
 RUN_DATE="${RUN_DATE:-$(date +%F)}"
 OUT_DIR="$RUNS_ROOT/$RUN_DATE"
@@ -124,6 +128,8 @@ while IFS="$(printf '\t')" read -r name url remote_type; do
 done < "$servers_file"
 wait
 cat "$work_dir"/results-*.jsonl > "$results_jsonl" 2>/dev/null || true
+result_count="$(ls "$work_dir"/results-*.jsonl 2>/dev/null | wc -l | tr -d ' ')"
+if [ "$result_count" != "$total" ]; then echo "warning: graded $result_count of $total servers" >&2; fi
 jq -s '.' "$results_jsonl" > "$OUT_DIR/results.json.tmp"
 mv "$OUT_DIR/results.json.tmp" "$OUT_DIR/results.json"
 
