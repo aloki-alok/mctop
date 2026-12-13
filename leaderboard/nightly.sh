@@ -5,6 +5,7 @@ MCTOP="${MCTOP:-mctop}"
 RUNS_ROOT="${MCTOP_RUNS_DIR:-$HOME/mctop-runs}"
 MAX_SERVERS="${MAX_SERVERS:-500}"
 PER_SERVER_TIMEOUT="${PER_SERVER_TIMEOUT:-120}"
+JOBS="${MCTOP_JOBS:-8}"
 REGISTRY_URL="${MCP_REGISTRY_URL:-https://registry.modelcontextprotocol.io/v0/servers}"
 RUN_DATE="${RUN_DATE:-$(date +%F)}"
 OUT_DIR="$RUNS_ROOT/$RUN_DATE"
@@ -61,12 +62,8 @@ for d in "$RUNS_ROOT"/*/; do
 	fi
 done
 
-index=0
-total="$(wc -l < "$servers_file" | tr -d ' ')"
-echo "grading $total servers into $OUT_DIR" >&2
-while IFS="$(printf '\t')" read -r name url remote_type; do
-	[ -n "$name" ] || continue
-	index=$((index + 1))
+grade_one() {
+	local index="$1" name="$2" url="$3" remote_type="$4"
 	slug="$(printf '%s' "$name" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//; s/-$//')"
 	prefix="$(printf '%03d' "$index")"
 	server_dir="$OUT_DIR/$prefix-$slug"
@@ -107,10 +104,26 @@ while IFS="$(printf '\t')" read -r name url remote_type; do
 	clients_works="$(jq -r '[.clients[]? | select(.status == "works")] | length' "$server_dir/clients.json")"
 	auth_status="$(jq -r 'if .needs_sign_in != null then "ok" elif .status then .status else "fail" end' "$server_dir/auth.json")"
 	auth_needs="$(jq -r '.needs_sign_in // empty' "$server_dir/auth.json")"
-	jq -n --arg name "$name" --arg url "$url" --arg type "$remote_type" --arg lint_status "$lint_status" --arg lint_score "$lint_score" --arg clients_status "$clients_status" --argjson clients_works "$clients_works" --arg auth_status "$auth_status" --arg auth_needs "$auth_needs" '{name: $name, url: $url, type: $type, lint_status: $lint_status, lint_score: ($lint_score | if . == "" then null else tonumber end), clients_status: $clients_status, clients_works: $clients_works, auth_status: $auth_status, auth_needs_sign_in: ($auth_needs | if . == "" then null else (. == "true") end)}' >> "$results_jsonl"
+	jq -n --arg name "$name" --arg url "$url" --arg type "$remote_type" --arg lint_status "$lint_status" --arg lint_score "$lint_score" --arg clients_status "$clients_status" --argjson clients_works "$clients_works" --arg auth_status "$auth_status" --arg auth_needs "$auth_needs" '{name: $name, url: $url, type: $type, lint_status: $lint_status, lint_score: ($lint_score | if . == "" then null else tonumber end), clients_status: $clients_status, clients_works: $clients_works, auth_status: $auth_status, auth_needs_sign_in: ($auth_needs | if . == "" then null else (. == "true") end)}' >> "$work_dir/results-$prefix.jsonl"
 	echo "$name lint=$lint_status score=${lint_score:-} clients=$clients_status auth=$auth_status"
-done < "$servers_file"
+}
 
+index=0
+total="$(wc -l < "$servers_file" | tr -d ' ')"
+echo "grading $total servers with $JOBS parallel workers into $OUT_DIR" >&2
+running=0
+while IFS="$(printf '\t')" read -r name url remote_type; do
+	[ -n "$name" ] || continue
+	index=$((index + 1))
+	grade_one "$index" "$name" "$url" "$remote_type" &
+	running=$((running + 1))
+	if [ "$running" -ge "$JOBS" ]; then
+		wait -n
+		running=$((running - 1))
+	fi
+done < "$servers_file"
+wait
+cat "$work_dir"/results-*.jsonl > "$results_jsonl" 2>/dev/null || true
 jq -s '.' "$results_jsonl" > "$OUT_DIR/results.json.tmp"
 mv "$OUT_DIR/results.json.tmp" "$OUT_DIR/results.json"
 
