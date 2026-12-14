@@ -3,11 +3,11 @@ set -uo pipefail
 
 MCTOP="${MCTOP:-mctop}"
 RUNS_ROOT="${MCTOP_RUNS_DIR:-$HOME/mctop-runs}"
-MAX_SERVERS="${MAX_SERVERS:-500}"
+MAX_SERVERS="${MAX_SERVERS:-2000}"
 PER_SERVER_TIMEOUT="${PER_SERVER_TIMEOUT:-120}"
-JOBS="${MCTOP_JOBS:-8}"
+JOBS="${MCTOP_JOBS:-12}"
 case "$JOBS" in
-	''|*[!0-9]*) JOBS=8 ;;
+	''|*[!0-9]*) JOBS=12 ;;
 esac
 if [ "$JOBS" -lt 1 ]; then JOBS=1; fi
 REGISTRY_URL="${MCP_REGISTRY_URL:-https://registry.modelcontextprotocol.io/v0/servers}"
