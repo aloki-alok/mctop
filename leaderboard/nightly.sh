@@ -4,6 +4,7 @@ set -uo pipefail
 MCTOP="${MCTOP:-mctop}"
 RUNS_ROOT="${MCTOP_RUNS_DIR:-$HOME/mctop-runs}"
 MAX_SERVERS="${MAX_SERVERS:-2000}"
+START_INDEX="${START_INDEX:-0}"
 PER_SERVER_TIMEOUT="${PER_SERVER_TIMEOUT:-120}"
 JOBS="${MCTOP_JOBS:-12}"
 case "$JOBS" in
@@ -35,7 +36,7 @@ while :; do
 	fi
 	printf '%s' "$page_json" | jq -r '.servers[].server | select(.remotes and (.remotes | length > 0)) | .name as $n | ([.remotes[] | select(.type == "streamable-http")] + [.remotes[0]]) as $r | select($r[0].url) | [$n, $r[0].url, ($r[0].type // "streamable-http")] | @tsv' >> "$candidates"
 	unique_count="$(awk -F '\t' '!seen[$1]++' "$candidates" | wc -l | tr -d ' ')"
-	if [ "$unique_count" -ge "$MAX_SERVERS" ]; then
+	if [ "$unique_count" -ge $((START_INDEX + MAX_SERVERS)) ]; then
 		break
 	fi
 	cursor="$(printf '%s' "$page_json" | jq -r '.metadata.nextCursor // empty')"
@@ -44,7 +45,7 @@ while :; do
 	fi
 done
 
-awk -F '\t' '!seen[$1]++' "$candidates" | head -n "$MAX_SERVERS" > "$servers_file"
+awk -F '\t' '!seen[$1]++' "$candidates" | tail -n +$((START_INDEX + 1)) | head -n "$MAX_SERVERS" > "$servers_file"
 printf 'omnidim-mcp-server\thttps://mcp.omnidim.io/mcp\tstreamable-http\n' >> "$servers_file"
 printf 'omnidim-mcp-cloud\thttps://mcp.omnidim.io/mcp\tstreamable-http\n' >> "$servers_file"
 jq -R -n '[inputs | split("\t") | {name: .[0], url: .[1], type: .[2]}]' "$servers_file" > "$OUT_DIR/servers.json"
