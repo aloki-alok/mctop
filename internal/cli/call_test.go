@@ -1,12 +1,40 @@
 package cli
 
 import (
+	"encoding/json"
 	"github.com/aloki-alok/mctop/mcpclient"
 	"strings"
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+func TestCallPreservesNumberTokens(t *testing.T) {
+	const want = `{"id":9007199254740993,"nested":[9223372036854775807,0.1234567890123456789]}`
+	for _, raw := range [][]string{
+		{"--json", want},
+		{"id=9007199254740993", "nested=[9223372036854775807,0.1234567890123456789]"},
+	} {
+		args, err := parseToolArgs(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := json.Marshal(args)
+		if err != nil || string(got) != want {
+			t.Errorf("%v produced %s, want %s, err %v", raw, got, want, err)
+		}
+	}
+}
+
+func TestCallRejectsTrailingJSON(t *testing.T) {
+	if _, err := parseToolArgs([]string{"--json", "{} {}"}); err == nil {
+		t.Fatal("accepted two objects")
+	}
+	args, err := parseToolArgs([]string{"text=123 abc"})
+	if err != nil || args["text"] != "123 abc" {
+		t.Fatalf("expected literal text, got %v, %v", args, err)
+	}
+}
 
 func TestCallArgsFollowTheToolSchema(t *testing.T) {
 	tool := &sdk.Tool{Name: "echo", InputSchema: map[string]any{
