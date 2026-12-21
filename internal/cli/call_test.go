@@ -50,11 +50,9 @@ func TestCallArgsFollowTheToolSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	args = textByType(args, []string{"text=240", "maybe=true", "n=5", "free=7", "opt=12"}, tool)
-	want := map[string]any{"text": "240", "maybe": "true", "n": float64(5), "free": float64(7), "opt": "12"}
-	for k, v := range want {
-		if args[k] != v {
-			t.Errorf("%s: got %v (%T), want %v (%T)", k, args[k], args[k], v, v)
-		}
+	want := `{"free":7,"maybe":"true","n":5,"opt":"12","text":"240"}`
+	if got, err := json.Marshal(args); err != nil || string(got) != want {
+		t.Errorf("got %s, want %s, err %v", got, want, err)
 	}
 }
 
@@ -64,8 +62,8 @@ func TestCallJSONArgsAreLeftAlone(t *testing.T) {
 	}}
 	raw := []string{"--json", `{"text":240}`}
 	args, _ := parseToolArgs(raw)
-	if got := textByType(args, raw, tool)["text"]; got != float64(240) {
-		t.Errorf("--json is sent exactly as written, got %v (%T)", got, got)
+	if got, err := json.Marshal(textByType(args, raw, tool)); err != nil || string(got) != raw[1] {
+		t.Errorf("--json is sent exactly as written, got %s, err %v", got, err)
 	}
 }
 

@@ -90,6 +90,18 @@ func progressLine(p mcpclient.Progress) string {
 	return strings.TrimSpace(done + "  " + p.Message)
 }
 
+func decodeArgument(raw string, dst any) error {
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(dst); err != nil {
+		return err
+	}
+	if strings.Trim(raw[decoder.InputOffset():], " \t\r\n") != "" {
+		return fmt.Errorf("unexpected data after JSON value")
+	}
+	return nil
+}
+
 func parseToolArgs(args []string) (map[string]any, error) {
 	if len(args) == 0 {
 		return nil, nil
@@ -99,7 +111,7 @@ func parseToolArgs(args []string) (map[string]any, error) {
 			return nil, fmt.Errorf("--json takes exactly one object argument")
 		}
 		var m map[string]any
-		if err := json.Unmarshal([]byte(args[1]), &m); err != nil {
+		if err := decodeArgument(args[1], &m); err != nil {
 			return nil, fmt.Errorf("invalid --json: %w", err)
 		}
 		return m, nil
@@ -112,7 +124,7 @@ func parseToolArgs(args []string) (map[string]any, error) {
 			return nil, fmt.Errorf("argument %q must be key=value", pair)
 		}
 		var val any
-		if err := json.Unmarshal([]byte(raw), &val); err != nil {
+		if err := decodeArgument(raw, &val); err != nil {
 			val = raw
 		}
 		m[key] = val
