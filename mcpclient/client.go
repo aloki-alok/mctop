@@ -206,6 +206,13 @@ func (c *Client) Server() (name, version string) {
 	return "", ""
 }
 
+func (c *Client) Icons() []sdk.Icon {
+	if r := c.sess.InitializeResult(); r != nil && r.ServerInfo != nil {
+		return r.ServerInfo.Icons
+	}
+	return nil
+}
+
 func (c *Client) ProtocolVersion() string {
 	if r := c.sess.InitializeResult(); r != nil {
 		return r.ProtocolVersion
