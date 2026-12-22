@@ -32,7 +32,7 @@ type called struct {
 	Ms      int64  `json:"ms"`
 }
 
-var session *mcpclient.Client
+var sessions = map[string]*mcpclient.Client{}
 
 func score(ctx context.Context, args []string) (any, error) {
 	target := args[0]
@@ -47,7 +47,7 @@ func score(ctx context.Context, args []string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	session = c
+	sessions[target] = c
 	name, version := c.Server()
 	return scored{
 		Name: name, Version: version, Protocol: c.ProtocolVersion(), Icons: c.Icons(), Tools: tools,
@@ -57,15 +57,16 @@ func score(ctx context.Context, args []string) (any, error) {
 }
 
 func call(ctx context.Context, args []string) (any, error) {
+	session := sessions[args[0]]
 	if session == nil {
 		return nil, errors.New("no server is connected")
 	}
 	var input map[string]any
-	if err := json.Unmarshal([]byte(args[1]), &input); err != nil {
+	if err := json.Unmarshal([]byte(args[2]), &input); err != nil {
 		return nil, err
 	}
 	start := time.Now()
-	res, err := session.Call(ctx, args[0], input)
+	res, err := session.Call(ctx, args[1], input)
 	if err != nil {
 		return nil, err
 	}
