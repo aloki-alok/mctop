@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strconv"
 	"strings"
 	"syscall/js"
 	"time"
@@ -32,6 +34,8 @@ type called struct {
 	Ms      int64  `json:"ms"`
 }
 
+const defaultPatience = 30 * time.Second
+
 var sessions = map[string]*mcpclient.Client{}
 
 func score(ctx context.Context, args []string) (any, error) {
@@ -39,13 +43,22 @@ func score(ctx context.Context, args []string) (any, error) {
 	if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://") {
 		return nil, errors.New("a web address is needed")
 	}
-	c, err := mcpclient.Connect(ctx, target, mcpclient.Options{})
+	patience := defaultPatience
+	if len(args) > 1 {
+		ms, err := strconv.Atoi(args[1])
+		if err != nil || ms <= 0 {
+			return nil, fmt.Errorf("the time limit %q is not a number of milliseconds", args[1])
+		}
+		patience = time.Duration(ms) * time.Millisecond
+	}
+	ctx, cancel := context.WithTimeout(ctx, patience)
+	defer cancel()
+	c, tools, err := read(ctx, target)
 	if err != nil {
 		return nil, err
 	}
-	tools, err := c.Tools(ctx)
-	if err != nil {
-		return nil, err
+	if old := sessions[target]; old != nil {
+		go old.Close()
 	}
 	sessions[target] = c
 	name, version := c.Server()
@@ -54,6 +67,22 @@ func score(ctx context.Context, args []string) (any, error) {
 		Report:  lint.Lint(lint.Server{ProtocolVersion: c.ProtocolVersion(), Logging: c.HasLogging(), Tools: tools}),
 		Clients: clients.Check(clients.Server{Name: name, Target: target, Instructions: c.Instructions(), Tools: tools}),
 	}, nil
+}
+
+func read(ctx context.Context, target string) (*mcpclient.Client, []*sdk.Tool, error) {
+	c, err := mcpclient.Connect(ctx, target, mcpclient.Options{})
+	if err != nil {
+		return nil, nil, err
+	}
+	tools, err := c.Tools(ctx)
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		go c.Close()
+		return nil, nil, err
+	}
+	return c, tools, nil
 }
 
 func call(ctx context.Context, args []string) (any, error) {
@@ -77,7 +106,7 @@ func export(name string, run func(context.Context, []string) (any, error)) {
 	js.Global().Set(name, js.FuncOf(func(_ js.Value, in []js.Value) any {
 		args := make([]string, len(in))
 		for i, v := range in {
-			args[i] = v.String()
+			args[i] = js.Global().Get("String").Invoke(v).String()
 		}
 		return js.Global().Get("Promise").New(js.FuncOf(func(_ js.Value, settle []js.Value) any {
 			go func() {
