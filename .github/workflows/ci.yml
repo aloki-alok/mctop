@@ -20,6 +20,18 @@ jobs:
       - run: go test -race ./...
       - run: go build ./...
 
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: ./scripts/build-engine.sh
+      - run: GOOS=js GOARCH=wasm go vet ./web
+      - name: Test the engine under Node
+        run: env -i PATH="$PATH" HOME="$HOME" GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./web
+
   lint:
     runs-on: ubuntu-latest
     steps:

@@ -2,6 +2,12 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.23.0 (2026-12-23)
+
+- Each release now ships the scoring engine as WebAssembly (`engine.wasm`), so a web page can score an MCP server with the same rules as `mctop lint`. It is listed in the signed checksums.
+- Long number IDs in `mctop call` arguments keep every digit (#103).
+- Go API: `Client.Icons()` returns the logos a server advertises.
+
 ## v0.22.4 (2026-12-12)
 
 - Tab completion for bash, zsh and fish: `mctop completion <shell>`. Thanks to @flaviomartil for the first outside contribution (#92).
