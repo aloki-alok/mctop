@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -20,7 +21,12 @@ func addressOf(raw string) (*url.URL, bool) {
 	if u.Path == "" {
 		u.Path = "/"
 	}
-	return u.JoinPath(), true
+	return u, !hasDotSegment(u.Path)
+}
+
+func hasDotSegment(path string) bool {
+	parts := strings.Split(path, "/")
+	return slices.Contains(parts, ".") || slices.Contains(parts, "..")
 }
 
 func lowerASCII(s string) string {
@@ -35,7 +41,7 @@ func lowerASCII(s string) string {
 func sameAddress(a, b string) bool {
 	ua, okA := addressOf(a)
 	ub, okB := addressOf(b)
-	return okA && okB && ua.String() == ub.String()
+	return a == b || okA && okB && ua.String() == ub.String()
 }
 
 func isAbove(resource, server string) bool {
@@ -48,5 +54,5 @@ func isAbove(resource, server string) bool {
 		return false
 	}
 	above, path := r.EscapedPath(), s.EscapedPath()
-	return above != path && strings.HasPrefix(path, strings.TrimSuffix(above, "/")+"/")
+	return len(path) >= len(above) && strings.HasPrefix(path+"/", strings.TrimSuffix(above, "/")+"/")
 }
