@@ -11,10 +11,10 @@ func addressOf(raw string) (*url.URL, bool) {
 		return nil, false
 	}
 	u.Host = lowerASCII(u.Host)
-	switch {
-	case u.Scheme == "https":
+	switch u.Scheme {
+	case "https":
 		u.Host = strings.TrimSuffix(u.Host, ":443")
-	case u.Scheme == "http":
+	case "http":
 		u.Host = strings.TrimSuffix(u.Host, ":80")
 	}
 	if u.Path == "" {
