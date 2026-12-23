@@ -107,3 +107,24 @@ func TestLoginRejectsAnotherIssuer(t *testing.T) {
 		t.Fatalf("want a mix-up error, got %v", err)
 	}
 }
+
+func TestLoginAcceptsATokenOnlyForTheServerOrItsOrigin(t *testing.T) {
+	cases := []struct {
+		resource, server string
+		want             bool
+	}{
+		{"https://api.example.com/mcp", "https://api.example.com/mcp", true},
+		{"https://api.example.com", "https://api.example.com/mcp", true},
+		{"https://api.example.com/", "https://api.example.com/mcp", true},
+		{"https://api.example.com/", "https://api.example.com", true},
+		{"https://api.example.com/other", "https://api.example.com/mcp", false},
+		{"https://other.example.com/", "https://api.example.com", false},
+		{"http://api.example.com/", "https://api.example.com", false},
+		{"", "https://api.example.com", false},
+	}
+	for _, c := range cases {
+		if got := isServerOrOrigin(c.resource, c.server); got != c.want {
+			t.Errorf("resource %q for server %q: got %v, want %v", c.resource, c.server, got, c.want)
+		}
+	}
+}

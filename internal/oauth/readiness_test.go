@@ -85,9 +85,23 @@ func TestReadinessFindings(t *testing.T) {
 		{"cimd only still lets claude.ai in", func(d *Discovery) {
 			d.AS.RegistrationEndpoint = ""
 		}, "dcr", Warn, Pass},
-		{"resource does not match the server url", func(d *Discovery) {
-			d.PRM.Resource = "https://api.example.com"
+		{"resource names another host", func(d *Discovery) {
+			d.PRM.Resource = "https://other.example.com/mcp"
 		}, "resource-match", Fail, Fail},
+		{"resource names a sibling path", func(d *Discovery) {
+			d.PRM.Resource = "https://api.example.com/mc"
+		}, "resource-match", Fail, Fail},
+		{"resource is the origin above the server url", func(d *Discovery) {
+			d.PRM.Resource = "https://api.example.com"
+		}, "resource-match", Warn, Warn},
+		{"resource above the server url does not hide a missing registration", func(d *Discovery) {
+			d.PRM.Resource = "https://api.example.com"
+			d.AS.RegistrationEndpoint = ""
+			d.AS.ClientIDMetadataDocumentSupported = false
+		}, "registration", Fail, Fail},
+		{"a slash after a bare host is the same address", func(d *Discovery) {
+			d.Server, d.PRM.Resource = "https://api.example.com", "https://api.example.com/"
+		}, "resource-match", Pass, Pass},
 		{"token endpoint over plain http", func(d *Discovery) {
 			d.AS.TokenEndpoint = "http://auth.example.com/token"
 		}, "https", Fail, Fail},

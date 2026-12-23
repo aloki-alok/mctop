@@ -6,7 +6,7 @@ A server builder wants to know if clients, claude.ai most of all, can sign in. A
 
 ## Decision
 
-`mctop auth` reads only the 401 challenge, the protected resource metadata and the authorization server metadata. The claude.ai verdict comes from the requirements in [Claude's connector auth docs](https://claude.com/docs/connectors/building/authentication), checked 2026-12-12. A server that uses the 2025-03-26 rule (auth metadata at the server origin) gets a warning, not a failure, because it works in clients today.
+`mctop auth` reads only the 401 challenge, the protected resource metadata and the authorization server metadata. The claude.ai verdict comes from the requirements in [Claude's connector auth docs](https://claude.com/docs/connectors/building/authentication), checked 2026-12-12. A server that uses the 2025-03-26 rule (auth metadata at the server origin) gets a warning, not a failure, because it works in clients today. A `resource` above the server URL, such as the bare origin, also gets a warning: Claude's docs ask for an exact match, but the official TypeScript and Python SDKs accept it (checked 2026-12-23).
 
 ## Consequences
 

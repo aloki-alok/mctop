@@ -96,8 +96,12 @@ func prmCheck(d *Discovery) Check {
 }
 
 func resourceCheck(d *Discovery) Check {
-	if d.PRM.Resource == d.Server {
+	switch {
+	case sameAddress(d.PRM.Resource, d.Server):
 		return Check{ID: "resource-match", Status: Pass, Message: "resource is the server URL"}
+	case isAbove(d.PRM.Resource, d.Server):
+		return Check{ID: "resource-match", Status: Warn, Message: "resource is " + quote(d.PRM.Resource) + ", an address above the server URL " + quote(d.Server) + "; the official MCP SDKs accept that, but Claude's docs ask for an exact match",
+			Fix: `set "resource" to exactly ` + quote(d.Server)}
 	}
 	return Check{ID: "resource-match", Status: Fail, Message: "resource is " + quote(d.PRM.Resource) + ", not the server URL " + quote(d.Server),
 		Fix: `set "resource" to exactly ` + quote(d.Server)}
@@ -210,8 +214,13 @@ func claudeCheck(checks []Check, legacy bool) Check {
 	for _, c := range checks {
 		got[c.ID] = c.Status
 	}
+	mayRefuse := false
 	for _, n := range claudeNeeds {
 		if legacy && (n.id == "protected-resource" || n.id == "challenge" || n.id == "resource-match") {
+			continue
+		}
+		if n.id == "resource-match" && got[n.id] == Warn {
+			mayRefuse = true
 			continue
 		}
 		if s, ok := got[n.id]; !ok || s != Pass {
@@ -223,7 +232,38 @@ func claudeCheck(checks []Check, legacy bool) Check {
 		return Check{ID: "claude.ai", Status: Warn, Message: "claude.ai may sign in through the 2025-03-26 fallback, but its connector docs list protected resource metadata as required",
 			Fix: "fix the protected-resource check above"}
 	}
+	if mayRefuse {
+		return Check{ID: "claude.ai", Status: Warn, Message: "claude.ai may refuse to sign in: its connector docs ask for a resource value equal to the server URL",
+			Fix: "fix the resource-match check above"}
+	}
 	return Check{ID: "claude.ai", Status: Pass, Message: "the server advertises everything claude.ai needs to sign in (from metadata; no sign-in was tried)"}
+}
+
+func addressOf(raw string) (*url.URL, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return nil, false
+	}
+	u.Scheme, u.Host = strings.ToLower(u.Scheme), strings.ToLower(u.Host)
+	if u.Path == "" {
+		u.Path = "/"
+	}
+	return u, true
+}
+
+func sameAddress(a, b string) bool {
+	ua, okA := addressOf(a)
+	ub, okB := addressOf(b)
+	return okA && okB && ua.String() == ub.String()
+}
+
+func isAbove(resource, server string) bool {
+	r, okR := addressOf(resource)
+	s, okS := addressOf(server)
+	if !okR || !okS || r.Scheme != s.Scheme || r.Host != s.Host || r.RawQuery != "" {
+		return false
+	}
+	return len(s.Path) >= len(r.Path) && strings.HasPrefix(s.Path+"/", strings.TrimSuffix(r.Path, "/")+"/")
 }
 
 func isLoopback(host string) bool {

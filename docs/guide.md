@@ -194,7 +194,7 @@ https://api.githubcopilot.com/mcp/
 |---|---|
 | `challenge` | a request with no token gets 401 with `resource_metadata` in `WWW-Authenticate` |
 | `protected-resource` | RFC 9728 metadata is found. A server that serves auth metadata only at its origin (the 2025-03-26 rule) is a warning |
-| `resource-match` | the metadata's `resource` is exactly the server URL |
+| `resource-match` | the metadata's `resource` is the server URL. An address above it, such as `https://example.com` for `https://example.com/mcp`, is a warning |
 | `auth-server` | RFC 8414 or OpenID metadata is found for the first authorization server |
 | `dcr`, `cimd`, `registration` | a client can register by itself, with dynamic registration or a client ID metadata document. `registration` fails when neither works |
 | `pkce` | `S256` is advertised |
