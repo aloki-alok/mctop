@@ -25,7 +25,7 @@ func Login(ctx context.Context, server string) (*Creds, error) {
 	meta := d.AS
 	resource, scopes := server, strings.Fields(d.ChallengeScope)
 	if d.PRM != nil {
-		if !isServerOrOrigin(d.PRM.Resource, server) {
+		if !sameAddress(d.PRM.Resource, server) && !isAbove(d.PRM.Resource, server) {
 			return nil, fmt.Errorf("the server's metadata asks for a token for %q, not for %q; refusing to log in", d.PRM.Resource, server)
 		}
 		resource = d.PRM.Resource
@@ -134,9 +134,4 @@ func checkIssuer(iss, want string, supported bool) error {
 		return fmt.Errorf("the code came from issuer %q, not %q: possible mix-up attack", iss, want)
 	}
 	return nil
-}
-
-func isServerOrOrigin(resource, server string) bool {
-	origin, err := originOf(server)
-	return err == nil && (sameAddress(resource, server) || sameAddress(resource, origin))
 }

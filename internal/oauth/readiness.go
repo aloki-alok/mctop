@@ -239,33 +239,6 @@ func claudeCheck(checks []Check, legacy bool) Check {
 	return Check{ID: "claude.ai", Status: Pass, Message: "the server advertises everything claude.ai needs to sign in (from metadata; no sign-in was tried)"}
 }
 
-func addressOf(raw string) (*url.URL, bool) {
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
-		return nil, false
-	}
-	u.Scheme, u.Host = strings.ToLower(u.Scheme), strings.ToLower(u.Host)
-	if u.Path == "" {
-		u.Path = "/"
-	}
-	return u, true
-}
-
-func sameAddress(a, b string) bool {
-	ua, okA := addressOf(a)
-	ub, okB := addressOf(b)
-	return okA && okB && ua.String() == ub.String()
-}
-
-func isAbove(resource, server string) bool {
-	r, okR := addressOf(resource)
-	s, okS := addressOf(server)
-	if !okR || !okS || r.Scheme != s.Scheme || r.Host != s.Host || r.RawQuery != "" {
-		return false
-	}
-	return len(s.Path) >= len(r.Path) && strings.HasPrefix(s.Path+"/", strings.TrimSuffix(r.Path, "/")+"/")
-}
-
 func isLoopback(host string) bool {
 	if host == "localhost" {
 		return true

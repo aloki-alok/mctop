@@ -203,7 +203,7 @@ https://api.githubcopilot.com/mcp/
 | `iss` | RFC 9207 `iss` is advertised |
 | `claude.ai` | everything [Claude's connector docs](https://claude.com/docs/connectors/building/authentication) require is advertised |
 
-`mctop auth` exits 1 when any check fails. `--report json` prints the checks as JSON. `mctop login` uses the same discovery, and rejects a code that comes back without the advertised `iss` or with another issuer's.
+`mctop auth` exits 1 when any check fails. `--report json` prints the checks as JSON. `mctop login` uses the same discovery and the same `resource-match` rule: it refuses when that check fails. It also rejects a code that comes back without the advertised `iss` or with another issuer's.
 
 ## Measuring how often agents succeed
 
