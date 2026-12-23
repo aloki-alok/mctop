@@ -85,9 +85,23 @@ func TestReadinessFindings(t *testing.T) {
 		{"cimd only still lets claude.ai in", func(d *Discovery) {
 			d.AS.RegistrationEndpoint = ""
 		}, "dcr", Warn, Pass},
-		{"resource does not match the server url", func(d *Discovery) {
-			d.PRM.Resource = "https://api.example.com"
+		{"resource names another host", func(d *Discovery) {
+			d.PRM.Resource = "https://other.example.com/mcp"
 		}, "resource-match", Fail, Fail},
+		{"resource names a sibling path", func(d *Discovery) {
+			d.PRM.Resource = "https://api.example.com/mc"
+		}, "resource-match", Fail, Fail},
+		{"resource is the origin above the server url", func(d *Discovery) {
+			d.PRM.Resource = "https://api.example.com"
+		}, "resource-match", Warn, Warn},
+		{"resource above the server url does not hide a missing registration", func(d *Discovery) {
+			d.PRM.Resource = "https://api.example.com"
+			d.AS.RegistrationEndpoint = ""
+			d.AS.ClientIDMetadataDocumentSupported = false
+		}, "registration", Fail, Fail},
+		{"a slash after a bare host is the same address", func(d *Discovery) {
+			d.Server, d.PRM.Resource = "https://api.example.com", "https://api.example.com/"
+		}, "resource-match", Pass, Pass},
 		{"token endpoint over plain http", func(d *Discovery) {
 			d.AS.TokenEndpoint = "http://auth.example.com/token"
 		}, "https", Fail, Fail},
@@ -158,5 +172,50 @@ func TestReadinessClaudeNamesTheFirstBlocker(t *testing.T) {
 	c := statusOf(t, Readiness(d), "claude.ai")
 	if !strings.Contains(c.Message, "S256") {
 		t.Fatalf("claude.ai verdict should name the blocker: %q", c.Message)
+	}
+}
+
+func TestReadinessComparesResourceAddresses(t *testing.T) {
+	cases := []struct {
+		resource, server string
+		want             Status
+	}{
+		{"https://x.com/", "https://x.com", Pass},
+		{"https://X.com/mcp", "https://x.com/mcp", Pass},
+		{"https://x.com:443/mcp", "https://x.com/mcp", Pass},
+		{"http://x.com:80/mcp", "http://x.com/mcp", Pass},
+		{"https://x.com//mcp", "https://x.com//mcp", Pass},
+		{"https://x.com/api", "https://x.com/api/mcp", Warn},
+		{"https://x.com/api/", "https://x.com/api/mcp", Warn},
+		{"https://x.com/mcp", "https://x.com/mcp/", Warn},
+		{"https://x.com", "https://x.com?k=1", Warn},
+		{"https://x.com", "https://u@x.com", Warn},
+		{"https://x.com/mcp", "https://x.com/mcp?k=1", Warn},
+		{"https://x.com/mcp/", "https://x.com/mcp", Fail},
+		{"https://x.com/admin/..", "https://x.com/mcp", Fail},
+		{"https://x.com/admin/%2e%2e", "https://x.com/mcp", Fail},
+		{"https://x.com/./mcp", "https://x.com/mcp", Fail},
+		{"https://x.com//mcp", "https://x.com/mcp", Fail},
+		{"https://x.com/a", "https://x.com/a/%2e%2e/mcp", Fail},
+		{"https://x.com/a", "https://x.com/a/../mcp", Fail},
+		{"https://x.com/a%2Fb", "https://x.com/a/b/c", Fail},
+		{"https://x.com/MCP", "https://x.com/mcp", Fail},
+		{"https://x.com:8443/", "https://x.com/mcp", Fail},
+		{"http://x.com/", "https://x.com/mcp", Fail},
+		{"https://u@x.com/", "https://x.com/mcp", Fail},
+		{"https://x.com/#f", "https://x.com/mcp", Fail},
+		{"https://x.com/?a=1", "https://x.com/mcp", Fail},
+		{"https://ap\u0130.x.com/mcp", "https://api.x.com/mcp", Fail},
+		{"", "https://x.com/mcp", Fail},
+	}
+	for _, c := range cases {
+		d := readyDiscovery()
+		d.Server, d.PRM.Resource = c.server, c.resource
+		r := Readiness(d)
+		for _, id := range []string{"resource-match", "claude.ai"} {
+			if got := statusOf(t, r, id); got.Status != c.want {
+				t.Errorf("resource %q for server %q: %s is %s, want %s", c.resource, c.server, id, got.Status, c.want)
+			}
+		}
 	}
 }

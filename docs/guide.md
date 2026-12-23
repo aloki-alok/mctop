@@ -194,7 +194,7 @@ https://api.githubcopilot.com/mcp/
 |---|---|
 | `challenge` | a request with no token gets 401 with `resource_metadata` in `WWW-Authenticate` |
 | `protected-resource` | RFC 9728 metadata is found. A server that serves auth metadata only at its origin (the 2025-03-26 rule) is a warning |
-| `resource-match` | the metadata's `resource` is exactly the server URL |
+| `resource-match` | the metadata's `resource` is the server URL. An address above it, such as `https://example.com` for `https://example.com/mcp`, is a warning |
 | `auth-server` | RFC 8414 or OpenID metadata is found for the first authorization server |
 | `dcr`, `cimd`, `registration` | a client can register by itself, with dynamic registration or a client ID metadata document. `registration` fails when neither works |
 | `pkce` | `S256` is advertised |
@@ -203,7 +203,7 @@ https://api.githubcopilot.com/mcp/
 | `iss` | RFC 9207 `iss` is advertised |
 | `claude.ai` | everything [Claude's connector docs](https://claude.com/docs/connectors/building/authentication) require is advertised |
 
-`mctop auth` exits 1 when any check fails. `--report json` prints the checks as JSON. `mctop login` uses the same discovery, and rejects a code that comes back without the advertised `iss` or with another issuer's.
+`mctop auth` exits 1 when any check fails. `--report json` prints the checks as JSON. `mctop login` uses the same discovery and the same `resource-match` rule: it refuses when that check fails. It also rejects a code that comes back without the advertised `iss` or with another issuer's.
 
 ## Measuring how often agents succeed
 

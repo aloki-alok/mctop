@@ -14,6 +14,12 @@ import (
 func fakeProvider(t *testing.T, sendIss, resource string) *httptest.Server {
 	t.Helper()
 	var base string
+	metadataResource := func() string {
+		if resource == "" {
+			return base + "/mcp"
+		}
+		return strings.ReplaceAll(resource, "BASE", base)
+	}
 	writeJSON := func(w http.ResponseWriter, v any) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(v)
@@ -24,11 +30,7 @@ func fakeProvider(t *testing.T, sendIss, resource string) *httptest.Server {
 		w.WriteHeader(http.StatusUnauthorized)
 	})
 	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", func(w http.ResponseWriter, r *http.Request) {
-		res := base + "/mcp"
-		if resource != "" {
-			res = resource
-		}
-		writeJSON(w, map[string]any{"resource": res, "authorization_servers": []string{base}, "scopes_supported": []string{"read"}})
+		writeJSON(w, map[string]any{"resource": metadataResource(), "authorization_servers": []string{base}, "scopes_supported": []string{"read"}})
 	})
 	mux.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{
@@ -44,7 +46,7 @@ func fakeProvider(t *testing.T, sendIss, resource string) *httptest.Server {
 	})
 	mux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("resource") != base+"/mcp" {
+		if q.Get("resource") != metadataResource() {
 			http.Error(w, "wrong resource "+q.Get("resource"), http.StatusBadRequest)
 			return
 		}
@@ -105,5 +107,21 @@ func TestLoginRejectsAMissingIssuerWhenAdvertised(t *testing.T) {
 func TestLoginRejectsAnotherIssuer(t *testing.T) {
 	if _, err := loginWithFakeBrowser(t, "https://evil.example.com"); err == nil || !strings.Contains(err.Error(), "mix-up") {
 		t.Fatalf("want a mix-up error, got %v", err)
+	}
+}
+
+func TestLoginAcceptsAResourceThatCoversTheServer(t *testing.T) {
+	for _, resource := range []string{"BASE", "BASE/", "BASE/mcp"} {
+		if _, err := loginWithFakeBrowser(t, "BASE", resource); err != nil {
+			t.Errorf("resource %s: %v", resource, err)
+		}
+	}
+}
+
+func TestLoginRefusesAResourceBesideTheServer(t *testing.T) {
+	for _, resource := range []string{"BASE/other", "BASE/mc", "BASE/mcp/admin", "BASE/admin/..", "BASE?x=1"} {
+		if _, err := loginWithFakeBrowser(t, "BASE", resource); err == nil || !strings.Contains(err.Error(), "refusing to log in") {
+			t.Errorf("resource %s: want a refusal, got %v", resource, err)
+		}
 	}
 }
