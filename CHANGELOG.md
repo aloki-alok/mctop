@@ -2,6 +2,11 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.23.1 (2026-12-23)
+
+- `mctop login` works with servers that write their address with or without the final slash, such as `https://mcp.vercel.com`.
+- `mctop auth` no longer fails those servers. A server that names a wider address than its own (Airtable, DigitalOcean) now gets a warning instead of a failure, because the official SDKs accept it (#105).
+
 ## v0.23.0 (2026-12-23)
 
 - Each release now ships the scoring engine as WebAssembly (`engine.wasm`), so a web page can score an MCP server with the same rules as `mctop lint`. It is listed in the signed checksums.
