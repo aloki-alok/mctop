@@ -120,6 +120,24 @@ run the spec:
     - run: mctop test spec.yaml --report json
 ```
 
+To score the server on each pull request, use the action:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+steps:
+  - uses: actions/checkout@v7
+  - uses: aloki-alok/mctop@main
+    with:
+      target: node dist/server.js
+      min-score: 85
+      comment: true
+```
+
+It writes the score to the job summary and fails below `min-score`. With `comment: true` it also keeps one comment on the pull request. Leave out `comment` and the `pull-requests` permission if you only want the summary.
+`target` runs as a command on your runner, so never fill it from a pull request title or branch name.
+
 ## Linting a server for agents
 
 `mctop lint` reads the tool list and scores it out of 100. Each finding names its tool and a fix. It needs no agent and no API key.

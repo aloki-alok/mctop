@@ -1,0 +1,39 @@
+name: mctop MCP server check
+description: Score an MCP server for AI agents on every pull request, and fail the build when the score drops.
+author: Alok Ranjan
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  target:
+    description: The MCP server to check. A command that starts it, such as "node dist/server.js", or an https address.
+    required: true
+  min-score:
+    description: Fail the build below this score, 0 to 100.
+    default: "0"
+  comment:
+    description: Set to "true" to keep one comment with the score on the pull request. Needs the pull-requests write permission.
+    default: "false"
+  version:
+    description: The mctop release to use, such as v0.23.1.
+    default: latest
+  github-token:
+    description: The token that writes the comment.
+    default: ${{ github.token }}
+outputs:
+  score:
+    description: The score, 0 to 100.
+    value: ${{ steps.check.outputs.score }}
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        MCTOP_TARGET: ${{ inputs.target }}
+        MCTOP_MIN_SCORE: ${{ inputs.min-score }}
+        MCTOP_COMMENT: ${{ inputs.comment }}
+        MCTOP_VERSION: ${{ inputs.version }}
+        MCTOP_PULL_REQUEST: ${{ github.event.pull_request.number }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action.sh"

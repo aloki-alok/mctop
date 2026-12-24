@@ -2,6 +2,10 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## Unreleased
+
+- A GitHub Action scores your server on each pull request, fails the build below a score you set, and can keep one comment with the result.
+
 ## v0.23.1 (2026-12-23)
 
 - `mctop login` works with servers that write their address with or without the final slash, such as `https://mcp.vercel.com`.
