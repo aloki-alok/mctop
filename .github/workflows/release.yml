@@ -29,3 +29,72 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+
+  mcp-bundle:
+    needs: goreleaser
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build the bundle
+        run: ./scripts/build-mcpb.sh "${GITHUB_REF_NAME#v}" dist
+      - name: Add the bundle to the release once, because the registry lists its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')"
+          if grep -qx mctop.mcpb <<<"$assets"; then
+            echo "::notice::this release already has a bundle, so it stays as it is"
+          else
+            gh release upload "$GITHUB_REF_NAME" dist/mctop.mcpb
+          fi
+
+  mcp-registry:
+    needs: mcp-bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PUBLISHER: v1.8.42
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Download and verify the registry publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=mcp-publisher_linux_amd64.tar.gz
+          gh release download "$PUBLISHER" --repo modelcontextprotocol/registry --pattern "$file" --pattern "$file.sigstore.json" --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          cosign verify-blob --bundle "$file.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$PUBLISHER" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$file"
+          tar -xzf "$file" mcp-publisher
+      - name: Write the entry from the published bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern mctop.mcpb --dir "$RUNNER_TEMP"
+          ./scripts/mcp-registry-entry.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/mctop.mcpb" > "$RUNNER_TEMP/server.json"
+      - name: List this version in the MCP registry
+        run: |
+          listed="https://registry.modelcontextprotocol.io/v0/servers/io.github.aloki-alok%2Fmctop/versions/${GITHUB_REF_NAME#v}"
+          if curl -sf --max-time 20 -o /dev/null "$listed"; then
+            echo "::notice::this version is already listed"
+            exit 0
+          fi
+          cd "$RUNNER_TEMP"
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
