@@ -12,13 +12,13 @@ inputs:
     description: Fail the build below this score, 0 to 100.
     default: "0"
   comment:
-    description: Set to "true" to keep one comment with the score on the pull request. Needs the pull-requests write permission.
+    description: Set to "true" to keep one comment with the score on the pull request. Use it for one server per pull request. Needs the pull-requests write permission.
     default: "false"
   version:
     description: The mctop release to use, such as v0.23.1.
     default: latest
   github-token:
-    description: The token that writes the comment.
+    description: The token that writes the comment. Keep the default, because the comment is found again by its bot author.
     default: ${{ github.token }}
 outputs:
   score:

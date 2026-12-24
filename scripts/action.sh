@@ -11,6 +11,26 @@ fail() {
 	exit 1
 }
 
+matches() {
+	cd "$work" || return 1
+	local result=0
+	if command -v sha256sum >/dev/null; then
+		sha256sum -c wanted.txt >/dev/null 2>&1 || result=1
+	else
+		shasum -a 256 -c wanted.txt >/dev/null 2>&1 || result=1
+	fi
+	cd "$OLDPWD" || return 1
+	return "$result"
+}
+
+lint_server() {
+	local pause="mctop-$RANDOM$RANDOM$RANDOM" result=0
+	echo "::stop-commands::$pause"
+	env -u GH_TOKEN "$MCTOP_BIN" lint "$MCTOP_TARGET" --report json >"$work/lint.json" || result=1
+	echo "::$pause::"
+	return "$result"
+}
+
 install_mctop() {
 	local os arch archive base
 	case "$(uname -s)" in
@@ -28,12 +48,10 @@ install_mctop() {
 	if [ "$MCTOP_VERSION" = latest ]; then base="https://github.com/$REPO/releases/latest/download"; fi
 	curl -fsSL --retry 3 "$base/$archive" -o "$work/$archive"
 	curl -fsSL --retry 3 "$base/checksums.txt" -o "$work/checksums.txt"
-	(
-		cd "$work"
-		grep " $archive\$" checksums.txt >wanted.txt
-		if command -v sha256sum >/dev/null; then sha256sum -c wanted.txt; else shasum -a 256 -c wanted.txt; fi
-		tar -xzf "$archive" mctop
-	) >/dev/null || fail "the mctop download does not match its checksum"
+	if ! grep " $archive\$" "$work/checksums.txt" >"$work/wanted.txt" || ! matches; then
+		fail "the mctop download does not match its checksum"
+	fi
+	tar -xzf "$work/$archive" -C "$work" mctop || fail "the mctop download did not open"
 	MCTOP_BIN="$work/mctop"
 }
 
@@ -48,7 +66,7 @@ write_report() {
 		(if (.findings | length) > 0 then
 			"", "| Severity | Finding | Tools |", "| --- | --- | --- |",
 			(.findings | group_by(.rule) | sort_by(.[0].severity | rank) | .[] |
-				"| \(.[0].severity | plain) | `\(.[0].rule | plain)` | \([.[].tool // empty | "`\(plain)`"] | unique | .[0:5] | join(", "))\(if length > 5 then " and more" else "" end) |")
+				"| \(.[0].severity | plain) | `\(.[0].rule | plain)` | \([.[].tool // empty | "`\(plain)`"] | unique | (.[0:5] | join(", ")) + (if length > 5 then " and more" else "" end)) |")
 		else "", "Nothing to fix." end),
 		"",
 		"Run `mctop lint` on your server to see the fix for each one. [How the score works](https://mctop.org/docs/#lint)."
@@ -73,7 +91,7 @@ write_comment() {
 
 [[ "$MCTOP_MIN_SCORE" =~ ^(100|[1-9]?[0-9])$ ]] || fail "min-score takes 0 to 100"
 [ -n "${MCTOP_BIN:-}" ] || install_mctop
-if ! "$MCTOP_BIN" lint "$MCTOP_TARGET" --report json >"$work/lint.json" || ! jq -e '.score' "$work/lint.json" >/dev/null; then
+if ! lint_server || ! jq -e '.score' "$work/lint.json" >/dev/null; then
 	fail "mctop could not read the tool list of this server"
 fi
 score="$(jq '.score' "$work/lint.json")"
