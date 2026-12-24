@@ -1,0 +1,26 @@
+{
+  "manifest_version": "0.3",
+  "name": "mctop",
+  "display_name": "mctop",
+  "version": "0.0.0",
+  "description": "Lint, test and eval MCP servers. See why AI agents skip your tools, and how to fix each one.",
+  "author": { "name": "Alok Ranjan", "url": "https://alokranjan.me" },
+  "repository": { "type": "git", "url": "https://github.com/aloki-alok/mctop" },
+  "homepage": "https://mctop.org",
+  "documentation": "https://mctop.org/docs/",
+  "license": "MIT",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/mctop-darwin",
+    "mcp_config": {
+      "command": "${__dirname}/server/mctop-darwin",
+      "args": ["mcp"],
+      "platform_overrides": {
+        "win32": { "command": "${__dirname}/server/mctop.exe" },
+        "linux": { "command": "${__dirname}/server/mctop-linux" }
+      }
+    }
+  },
+  "tools_generated": true,
+  "compatibility": { "platforms": ["darwin", "win32", "linux"] }
+}

@@ -29,3 +29,38 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+
+  mcp-registry:
+    needs: goreleaser
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUBLISHER: v1.8.42
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Build the bundle and add it to the release
+        run: |
+          ./scripts/build-mcpb.sh "${GITHUB_REF_NAME#v}" dist
+          gh release upload "$GITHUB_REF_NAME" dist/mctop.mcpb --clobber
+      - name: Download and verify the registry publisher
+        run: |
+          file=mcp-publisher_linux_amd64.tar.gz
+          gh release download "$PUBLISHER" --repo modelcontextprotocol/registry --pattern "$file" --pattern "$file.sigstore.json" --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          cosign verify-blob --bundle "$file.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$PUBLISHER" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$file"
+          tar -xzf "$file" mcp-publisher
+      - name: List this version in the MCP registry
+        working-directory: dist
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.aloki-alok/mctop",
+  "title": "mctop",
+  "description": "Lint, test and eval MCP servers. See why AI agents skip your tools, and how to fix each one.",
+  "version": "0.0.0",
+  "websiteUrl": "https://mctop.org",
+  "repository": { "url": "https://github.com/aloki-alok/mctop", "source": "github" },
+  "icons": [{ "src": "https://mctop.org/brand/icon-180.png", "mimeType": "image/png", "sizes": ["180x180"] }],
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/aloki-alok/mctop/releases/download/v0.0.0/mctop.mcpb",
+      "version": "0.0.0",
+      "fileSha256": "",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}
