@@ -2,7 +2,7 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
-## Unreleased
+## v0.24.0 (2026-12-25)
 
 - A GitHub Action scores your server on each pull request, fails the build below a score you set, and can keep one comment with the result.
 - mctop is listed in the official MCP registry as `io.github.aloki-alok/mctop`. Each release adds `mctop.mcpb`, one bundle for macOS, Windows and Linux that runs `mctop mcp`.

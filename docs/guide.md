@@ -128,7 +128,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v7
-  - uses: aloki-alok/mctop@main
+  - uses: aloki-alok/mctop@v0.24.0
     with:
       target: node dist/server.js
       min-score: 85
