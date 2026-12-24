@@ -1,4 +1,4 @@
-# mctop
+# mctop: lint, test and eval MCP servers
 
 [![release](https://img.shields.io/github/v/release/aloki-alok/mctop?label=release)](https://github.com/aloki-alok/mctop/releases)
 [![ci](https://img.shields.io/github/actions/workflow/status/aloki-alok/mctop/ci.yml?branch=main&label=ci)](https://github.com/aloki-alok/mctop/actions/workflows/ci.yml)
@@ -6,21 +6,27 @@
 [![go reference](https://pkg.go.dev/badge/github.com/aloki-alok/mctop.svg)](https://pkg.go.dev/github.com/aloki-alok/mctop/mcpclient)
 [![openssf scorecard](https://api.scorecard.dev/projects/github.com/aloki-alok/mctop/badge)](https://scorecard.dev/viewer/?uri=github.com/aloki-alok/mctop)
 
-A terminal client for MCP servers. Browse a server's tools, call them, and test
-its contract in CI. Think `curl` and `k9s`, for the Model Context Protocol.
+mctop shows you why AI agents skip or misuse the tools on your MCP server, and how to fix each one.
+It scores the tool list in seconds with no API key, fails your build when a tool breaks, and measures how often a real model finishes the job.
 
-![mctop browsing a server, calling a tool, and showing the protocol trace](./docs/demo.gif)
+**[Score your server in the browser](https://mctop.org/score/)** · [Docs](https://mctop.org/docs/) · [Leaderboard](https://mctop.org/leaderboard/)
 
-## Highlights
+![mctop browsing an MCP server, calling a tool, and showing the protocol trace](./docs/demo.gif)
 
-- [Explore](https://mctop.org/docs/#explore) any server in a full-screen UI, with the raw protocol one key away.
-- [Call](https://mctop.org/docs/#call) a tool from a script: `mctop call "uvx mcp-server-time" get_current_time timezone=UTC`.
-- [Test](https://mctop.org/docs/#test) a server's contract in CI, so a renamed tool fails the build.
-- [Lint](https://mctop.org/docs/#lint) the tool list for agents in seconds, with no API key.
-- [Check clients](https://mctop.org/docs/#clients): which MCP clients the server works in, and why not.
-- [Check sign-in](https://mctop.org/docs/#auth): whether clients, claude.ai included, can sign in over OAuth.
-- [Measure agents](https://mctop.org/docs/#eval): how often a model finishes real tasks with your server.
-- One static binary for macOS, Linux and Windows. MIT licensed.
+## See what an agent sees
+
+```
+$ mctop lint https://huggingface.co/mcp
+co.huggingface/mcp 0.5.9 · MCP 2026-07-28
+score 91/100 · 3 tools · about 4570 tokens per agent turn
+
+hf_whoami
+  medium  heavy-tool             this tool costs about 1701 tokens on every agent turn
+                                 fix: shorten the description and move examples into the parameter descriptions
+```
+
+An agent that loads your tools reads the whole list again on every turn, a bit like reading the full menu before each bite.
+We linted 1,465 public servers picked at random, one per site, on 25 December 2026. The middle one costs about 1,900 tokens a turn, 12% cost more than 10,000, and 45% have a parameter with no description.
 
 ## Install
 
@@ -30,21 +36,62 @@ brew install aloki-alok/tap/mctop
 go install github.com/aloki-alok/mctop@latest
 ```
 
-On Windows, download the zip from the [releases page](https://github.com/aloki-alok/mctop/releases).
-`mctop upgrade` keeps any install current.
-The installer and Homebrew set up tab completion for bash, zsh and fish. For another install, see `mctop help completion`.
+Pick one. mctop is a single program for macOS, Linux and Windows. On Windows, download the zip from the [releases page](https://github.com/aloki-alok/mctop/releases).
+`mctop upgrade` keeps any install current. The installer and Homebrew also set up tab completion for bash, zsh and fish.
 
-## Quick start
+## Try it
 
 ```
-mctop "uvx mcp-server-time"                       # open the interactive client
-mctop ls https://mcp.deepwiki.com/mcp             # list a remote server's tools
-mctop lint "uvx mcp-server-time"                  # score it for agents
+mctop https://mcp.deepwiki.com/mcp                # browse the tools and call them
+mctop lint "uvx mcp-server-time"                  # score a server for agents
+mctop clients https://mcp.deepwiki.com/mcp        # check it against each client's limits
 ```
 
-A target is a command to spawn or an `http(s)://` URL. `mctop help` lists every command.
+A target is a command that starts a server, or an `https://` address.
 
-## Commands
+## Test an MCP server in GitHub Actions
+
+This scores your server on every pull request, and fails the build below 85:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+steps:
+  - uses: actions/checkout@v7
+  - uses: aloki-alok/mctop@main
+    with:
+      target: node dist/server.js
+      min-score: 85
+      comment: true
+```
+
+To pin what each tool must return, so a renamed tool fails the build, write a [contract](https://mctop.org/docs/#test) and run `mctop test`.
+
+## Add the score to your README
+
+[![mctop score for Context7](https://mctop.org/badge.svg?url=https%3A%2F%2Fmcp.context7.com%2Fmcp)](https://mctop.org/leaderboard/)
+
+The badge follows the newest scan of public servers. Put your server's address in place of this one, URL-encoded:
+
+```markdown
+[![mctop score](https://mctop.org/badge.svg?url=https%3A%2F%2Fmcp.context7.com%2Fmcp)](https://mctop.org/leaderboard/)
+```
+
+## What it does
+
+| You want to | Run |
+|---|---|
+| Find out why an agent picks the wrong tool | [`mctop lint`](https://mctop.org/docs/#lint) |
+| Measure how often a model finishes real tasks | [`mctop eval`](https://mctop.org/docs/#eval) |
+| Get clearer tool descriptions, kept only if agents pass more | [`mctop fix`](https://mctop.org/docs/#fix) |
+| Catch a broken tool in CI | [`mctop test`](https://mctop.org/docs/#test) |
+| Check that Claude and other clients can sign in with OAuth | [`mctop auth`](https://mctop.org/docs/#auth) |
+| See which clients would cut your server short | [`mctop clients`](https://mctop.org/docs/#clients) |
+| Call a tool from a script | [`mctop call`](https://mctop.org/docs/#call) |
+| Let your coding agent run these checks | [`mctop mcp`](https://mctop.org/docs/#agents) |
+
+## Every command
 
 ```
   mctop <target>                open the interactive client against a server
@@ -88,9 +135,11 @@ mctop
 - [docs/guide.md](./docs/guide.md): the full reference, including the Go library and tracing.
 - [DESIGN.md](./DESIGN.md) and [the decision records](./docs/adr/): what mctop is, is not, and why.
 
-mctop does one job: drive and test one MCP server from a terminal. For a browser
-UI, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector).
-To generate a server from an API, use [mcpify](https://github.com/aloki-alok/mcpify).
+## mctop or the MCP Inspector?
+
+Use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) when you want the official tool for looking at a server in a browser.
+Use mctop when you want a score, a list of fixes, or a check that runs in CI. Lots of people will want both.
+To make a server from an API you already have, run `mctop gen` on its OpenAPI spec.
 
 ## Contributing
 
