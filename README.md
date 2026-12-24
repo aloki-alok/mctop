@@ -139,7 +139,7 @@ mctop
 
 Use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) when you want the official tool for looking at a server in a browser.
 Use mctop when you want a score, a list of fixes, or a check that runs in CI. Lots of people will want both.
-To make a server from an API you already have, use [mcpify](https://github.com/aloki-alok/mcpify).
+To make a server from an API you already have, run `mctop gen` on its OpenAPI spec.
 
 ## Contributing
 
