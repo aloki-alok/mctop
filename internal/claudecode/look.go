@@ -127,10 +127,17 @@ func asTheUserRunsIt(command []string) map[string]any {
 			unset = append(unset, name)
 		}
 	}
-	shell, err := exec.LookPath("sh")
+	env, noEnv := exec.LookPath("env")
+	shell, noShell := exec.LookPath("sh")
 	switch {
 	case len(unset) == 0:
-	case err == nil && runtime.GOOS != "windows":
+	case noEnv == nil && runtime.GOOS != "windows" && !strings.Contains(command[0], "="):
+		wrapped := []string{env}
+		for _, name := range unset {
+			wrapped = append(wrapped, "-u", name)
+		}
+		command = append(wrapped, command...)
+	case noShell == nil && runtime.GOOS != "windows":
 		script := "unset " + strings.Join(unset, " ") + `; exec "$@"`
 		command = slices.Concat([]string{shell, "-c", script, "sh"}, command)
 	default:

@@ -208,6 +208,11 @@ func withoutURLKeys(text, target string) string {
 	}
 	if _, query, ok := strings.Cut(target, "?"); ok && query != "" {
 		text = strings.ReplaceAll(text, "?"+query, "?...")
+		for _, pair := range strings.Split(query, "&") {
+			if _, value, ok := strings.Cut(pair, "="); ok && value != "" {
+				text = strings.ReplaceAll(text, pair, "...")
+			}
+		}
 	}
 	if u, err := url.Parse(target); err == nil && u.User != nil {
 		login := regexp.MustCompile(`://` + regexp.QuoteMeta(url.User(u.User.Username()).String()) + `(:[^@/]*)?@`)

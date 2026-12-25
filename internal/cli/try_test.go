@@ -444,6 +444,13 @@ func TestAControlRunThatFailsAnotherWayProvesNothing(t *testing.T) {
 	}
 }
 
+func TestARedirectDoesNotPrintAURLKey(t *testing.T) {
+	got := withoutURLKeys(`Get "https://example.com/next?v=1&api_key=SECRET123": refused`, "https://example.com/mcp?api_key=SECRET123")
+	if strings.Contains(got, "SECRET123") {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestHidingAURLKeyLeavesTheWordsAlone(t *testing.T) {
 	target := "https://TOKEN:pw@example.com/mcp?tools"
 	got := withoutURLKeys(`lists 3 tools; Post "https://TOKEN:***@example.com/mcp?tools"`, target)

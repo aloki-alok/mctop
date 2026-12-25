@@ -239,3 +239,23 @@ func TestWithoutAShellAServerStillGetsTheRealAPIAddress(t *testing.T) {
 		t.Errorf("got %v", config)
 	}
 }
+
+func TestAServerKeepsOddlyNamedSettingsWhereShIsDash(t *testing.T) {
+	dir := t.TempDir()
+	for name, program := range map[string]string{"sh": "/bin/dash", "env": "/usr/bin/env"} {
+		if _, err := os.Stat(program); err != nil {
+			t.Skip("this machine has no " + program)
+		}
+		if err := os.Symlink(program, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir)
+	config := Target{Command: []string{"/usr/bin/env"}}.config()
+	cmd := exec.Command(config["command"].(string), config["args"].([]string)...)
+	cmd.Env = append(withoutLogin(os.Environ()), "spring.profiles.active=prod")
+	out, err := cmd.Output()
+	if err != nil || !strings.Contains(string(out), "spring.profiles.active=prod") {
+		t.Errorf("the server lost a setting: %v", err)
+	}
+}
