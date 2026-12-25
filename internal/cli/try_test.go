@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/aloki-alok/mctop/internal/claudecode"
+	"github.com/aloki-alok/mctop/internal/oauth"
 	"github.com/aloki-alok/mctop/internal/ui"
 	"github.com/aloki-alok/mctop/mcpclient"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -325,5 +326,32 @@ func TestNoFormOfAURLKeyIsPrinted(t *testing.T) {
 		if got := withoutURLKeys(text, target); strings.Contains(got, "hidden") {
 			t.Errorf("%s gives %s", target, got)
 		}
+	}
+}
+
+func TestAnOpenToolListIsNotAnOpenServer(t *testing.T) {
+	useStandIn(t)
+	target := mcpServer(t, func(_ *http.Request, method string) int {
+		if method == "server/discover" || method == "tools/call" {
+			return http.StatusUnauthorized
+		}
+		return 0
+	})
+	r, said := judged(t, target, mcpclient.Options{})
+	if r.Verdict == claudecode.Broken || strings.Contains(said, "-32601") {
+		t.Errorf("tools need a sign-in here, so Claude Code is right to ask for one: %s", said)
+	}
+	if !strings.Contains(said, "refuses a tool call without one") {
+		t.Errorf("the report does not say why the sign-in is right: %s", said)
+	}
+	if r.Verdict == claudecode.NeedsSignIn || !strings.Contains(said, "needs a key") {
+		t.Errorf("this server publishes no sign-in, so there is none to start: %s", said)
+	}
+}
+
+func TestPublishedSignInMeansTheSignInIsWanted(t *testing.T) {
+	report := claudecode.Judge(claudecode.Facts{Listed: true, Seen: claudecode.Seen{Status: "needs-auth"}, SignIn: &oauth.Report{NeedsSignIn: true}})
+	if report.Verdict != claudecode.NeedsSignIn {
+		t.Errorf("got %+v", report)
 	}
 }

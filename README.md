@@ -19,13 +19,11 @@ It needs no API key and no model call. It also checks sign-in, costs and tool te
 $ mctop try https://your-server.example/mcp
 does not work in Claude Code · https://your-server.example/mcp · Claude Code 2.1.358
 
-  pass  start     the server answers and lists 10 tools
-  fail  connect   Claude Code asks for a sign-in, yet mctop lists the tools without one: the server answered server/discover with 401
-                  fix: answer a method the server does not know with JSON-RPC error -32601, and keep 401 for requests that need a sign-in
-  pass  fix       tried it: with only this change, Claude Code connects and shows 10 of 10 tools
+  pass  start     the server answers and asks for a sign-in
+  fail  connect   Claude Code could not connect
+  fail  sign-in   resource is "https://old-address.example/mcp", not the server URL "https://your-server.example/mcp"
+                  fix: set "resource" to exactly "https://your-server.example/mcp"
 ```
-
-That is a real public server, with its address removed. mctop put the fix in front of the server and ran Claude Code again to prove it.
 
 ## See what an agent sees
 

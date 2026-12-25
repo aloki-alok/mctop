@@ -43,6 +43,7 @@ type Facts struct {
 	Repeated bool
 	Tried    *Seen
 	SignIn   *oauth.Report
+	Locked   bool
 }
 
 func Judge(f Facts) Report {
@@ -74,6 +75,15 @@ func Judge(f Facts) Report {
 			add("tools", oauth.Warn, "no tool was checked, because mctop has no list to compare with", "")
 		}
 	case "needs-auth":
+		if f.Listed && (f.Locked || signInAsked) {
+			why := "the server publishes a sign-in"
+			if f.Locked {
+				why = "the server refuses a tool call without one"
+			}
+			add("connect", oauth.Pass, "Claude Code asks the user to sign in, which is right: "+why, "")
+			r.Verdict = judgeSignIn(f.SignIn, add)
+			return r
+		}
 		if f.Listed {
 			message, fix := explain(f)
 			add("connect", oauth.Fail, "Claude Code asks for a sign-in, yet mctop lists the tools without one"+message, fix)
@@ -154,6 +164,10 @@ func explain(f Facts) (message, fix string) {
 func judgeSignIn(report *oauth.Report, add func(string, oauth.Status, string, string)) Verdict {
 	if report == nil {
 		add("sign-in", oauth.Warn, "mctop could not read the sign-in setup", "")
+		return Unclear
+	}
+	if !report.NeedsSignIn {
+		add("sign-in", oauth.Warn, "the server needs a key, and publishes no sign-in for Claude Code to open", "run this again with the key: -H \"Authorization: Bearer <key>\"")
 		return Unclear
 	}
 	verdict := NeedsSignIn

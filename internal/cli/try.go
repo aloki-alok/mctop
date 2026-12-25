@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -104,8 +105,11 @@ func gather(ctx context.Context, target string, conn mcpclient.Options) (claudec
 	if !isHTTP(target) || seen.Status == "connected" {
 		return facts, nil
 	}
-	if !facts.Listed {
-		if len(conn.Headers) > 0 {
+	if facts.Listed && seen.Status == "needs-auth" {
+		facts.Locked = refusesACall(ctx, target, conn)
+	}
+	if !facts.Listed || seen.Status == "needs-auth" {
+		if len(conn.Headers) > 0 && !facts.Listed {
 			return facts, nil
 		}
 		if d, err := oauth.Discover(ctx, target, &http.Client{Timeout: dialTimeout}); err == nil {
@@ -115,13 +119,36 @@ func gather(ctx context.Context, target string, conn mcpclient.Options) (claudec
 		if ctx.Err() != nil {
 			return facts, fmt.Errorf("stopped before the check ended: %w", ctx.Err())
 		}
-		return facts, nil
+		if !facts.Listed || facts.Locked || facts.SignIn != nil && facts.SignIn.NeedsSignIn {
+			return facts, nil
+		}
 	}
 	if conn.SSE {
 		return facts, nil
 	}
 	err = replay(ctx, target, as, &facts)
 	return facts, err
+}
+
+const noSuchTool = "mctop_no_such_tool"
+
+func refusesACall(ctx context.Context, target string, conn mcpclient.Options) bool {
+	recorder, err := claudecode.Record(target, claudecode.NoChange)
+	if err != nil {
+		return false
+	}
+	defer recorder.Close()
+	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	client, err := mcpclient.Connect(ctx, recorder.URL, conn)
+	if err != nil {
+		return false
+	}
+	defer client.Close()
+	_, _ = client.Call(ctx, noSuchTool, nil)
+	return slices.ContainsFunc(recorder.Requests(), func(q claudecode.Request) bool {
+		return q.Method == "tools/call" && (q.Status == http.StatusUnauthorized || q.Status == http.StatusForbidden)
+	})
 }
 
 func replay(ctx context.Context, target string, as claudecode.Target, facts *claudecode.Facts) error {
