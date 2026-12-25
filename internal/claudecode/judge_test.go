@@ -39,9 +39,12 @@ func TestJudge(t *testing.T) {
 		{"a tool kept for the app is not missing",
 			Facts{Listed: true, Tools: append(tools("a"), onlyForTheApp), Seen: Seen{Status: "connected", Tools: []string{"a"}}},
 			Works, []string{"1 of 1 tools", "1 kept for the app"}},
-		{"a tool the client drops is a failure",
+		{"a tool the client drops is reported",
 			Facts{Listed: true, Tools: tools("a", "b"), Seen: Seen{Status: "connected", Tools: []string{"a"}}},
-			Broken, []string{"does not show: b"}},
+			Partial, []string{"does not show: b"}},
+		{"a missing tool gets no guessed cause",
+			Facts{Listed: true, Tools: tools("b"), Seen: Seen{Status: "connected"}},
+			Broken, []string{"mctop does not know why"}},
 		{"a 401 on an unknown method looks like a sign-in",
 			Facts{Listed: true, Tools: tools("a"), Seen: Seen{Status: "needs-auth"}, Repeated: true, Requests: []Request{{HTTP: "POST", Method: "server/discover", Status: 401}, {HTTP: "POST", Method: "initialize", Status: 200}}},
 			Broken, []string{"asks for a sign-in", "server/discover", "401", "-32601"}},
@@ -53,12 +56,12 @@ func TestJudge(t *testing.T) {
 			Broken, []string{"this change alone is not enough"}},
 		{"a failure the recorder cannot repeat blames no request",
 			Facts{Listed: true, Tools: tools("a"), Seen: Seen{Status: "needs-auth"}, Requests: []Request{{HTTP: "POST", Method: "server/discover", Status: 401}}},
-			Broken, []string{"did not happen again"}},
+			Broken, []string{"did not happen every time"}},
 		{"a client that fails on a broken sign-in gets the sign-in cause",
 			Facts{Error: "Unauthorized", Seen: Seen{Status: "failed"}, SignIn: brokenSignIn},
 			Broken, []string{"could not connect", "a new client cannot register"}},
 		{"a 401 on a known method does not blame an unknown one",
-			Facts{Listed: true, Tools: tools("a"), Seen: Seen{Status: "needs-auth"}, Repeated: true, Requests: []Request{{HTTP: "POST", Method: "server/discover", Status: 400}, {HTTP: "POST", Method: "initialize", Status: 401}}},
+			Facts{Listed: true, Tools: tools("a"), Seen: Seen{Status: "needs-auth"}, Repeated: true, Requests: []Request{{HTTP: "POST", Method: "server/discover", Status: 400}, {HTTP: "POST", Method: "initialize", Status: 401}}, Tried: &Seen{Status: "connected", Tools: []string{"a"}}},
 			Broken, []string{"initialize", "401", "user agent"}},
 		{"a sign-in no client can start",
 			Facts{Error: "Unauthorized", Seen: Seen{Status: "needs-auth"}, SignIn: brokenSignIn},
@@ -91,6 +94,15 @@ func TestJudge(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAFixThatDidNotWorkIsNotAdvised(t *testing.T) {
+	r := Judge(Facts{Listed: true, Tools: tools("a"), Seen: Seen{Status: "needs-auth"}, Repeated: true, Requests: []Request{{HTTP: "POST", Method: "initialize", Status: 401}}, Tried: &Seen{Status: "needs-auth"}})
+	for _, s := range r.Steps {
+		if strings.Contains(s.Fix, "user agent") {
+			t.Errorf("mctop tried this and it failed, yet it says %q", s.Fix)
+		}
 	}
 }
 

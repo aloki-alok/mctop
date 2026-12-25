@@ -16,6 +16,7 @@ const (
 	Works       Verdict = "works"
 	NeedsSignIn Verdict = "needs-sign-in"
 	Broken      Verdict = "broken"
+	Partial     Verdict = "some-tools-missing"
 	Unclear     Verdict = "unclear"
 )
 
@@ -56,7 +57,7 @@ func Judge(f Facts) Report {
 	case signInAsked:
 		add("start", oauth.Pass, "the server answers and asks for a sign-in", "")
 	default:
-		add("start", oauth.Fail, "the server did not start or answer: "+f.Error, "")
+		add("start", oauth.Fail, "mctop could not list the tools: "+f.Error, "")
 		if f.Seen.Status != "connected" {
 			r.Verdict = Broken
 			return r
@@ -66,9 +67,11 @@ func Judge(f Facts) Report {
 	switch f.Seen.Status {
 	case "connected":
 		add("connect", oauth.Pass, "Claude Code connects", "")
-		r.Verdict = Works
+		r.Verdict = Unclear
 		if f.Listed {
 			r.Verdict = judgeTools(f, add)
+		} else {
+			add("tools", oauth.Warn, "no tool was checked, because mctop has no list to compare with", "")
 		}
 	case "needs-auth":
 		if f.Listed {
@@ -98,7 +101,10 @@ func Judge(f Facts) Report {
 func judgeTools(f Facts, add func(string, oauth.Status, string, string)) Verdict {
 	message, missing := compareTools(f.Tools, f.Seen.Tools)
 	if len(missing) > 0 {
-		add("tools", oauth.Fail, "Claude Code shows "+message+"; it does not show: "+strings.Join(missing, ", "), "check the name and input schema of each tool it does not show")
+		add("tools", oauth.Fail, "Claude Code shows "+message+"; it does not show: "+strings.Join(missing, ", "), "mctop does not know why: check if the server sends Claude Code a different list, and ask Claude which tools it left out")
+		if len(f.Seen.Tools) > 0 {
+			return Partial
+		}
 		return Broken
 	}
 	add("tools", oauth.Pass, "Claude Code shows "+message, "")
@@ -136,13 +142,13 @@ func judgeFix(f Facts, add func(string, oauth.Status, string, string)) {
 }
 
 func explain(f Facts) (message, fix string) {
-	if !f.Listed {
+	if !f.Listed || len(f.Requests) == 0 {
 		return "", ""
 	}
 	if !f.Repeated {
-		return "; it did not happen again through mctop's recorder, so no single request is to blame", "run it again, and look in the server's log for claude-code"
+		return "; it did not happen every time through mctop's recorder, so no single request is to blame", "run it again, and look in the server's log for claude-code"
 	}
-	return blame(f.Requests)
+	return blame(f.Requests, f.Tried)
 }
 
 func judgeSignIn(report *oauth.Report, add func(string, oauth.Status, string, string)) Verdict {
@@ -181,7 +187,7 @@ func FixToTry(requests []Request) Change {
 	}
 }
 
-func blame(requests []Request) (message, fix string) {
+func blame(requests []Request, tried *Seen) (message, fix string) {
 	i := slices.IndexFunc(requests, func(q Request) bool { return q.Status == 401 })
 	if i < 0 {
 		i = slices.IndexFunc(requests, func(q Request) bool {
@@ -200,7 +206,7 @@ func blame(requests []Request) (message, fix string) {
 	switch {
 	case q.Status == 401 && unknownToOldServers(q.Method):
 		fix = "answer a method the server does not know with JSON-RPC error -32601, and keep 401 for requests that need a sign-in"
-	case q.Status == 401:
+	case q.Status == 401 && tried != nil && tried.Status == "connected":
 		fix = "treat every user agent the same; if the server needs a key, pass it with -H \"Name: value\""
 	default:
 		fix = "look for this request in the server's log"

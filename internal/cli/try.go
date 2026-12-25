@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/aloki-alok/mctop/internal/claudecode"
@@ -33,7 +36,9 @@ func Try(args []string) int {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		return 2
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), tryTimeout)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, tryTimeout)
 	defer cancel()
 	facts, err := gather(ctx, target, conn)
 	if err != nil {
@@ -82,8 +87,12 @@ func targetAndReport(rest []string, usage string) (target string, asJSON bool, e
 func gather(ctx context.Context, target string, conn mcpclient.Options) (claudecode.Facts, error) {
 	var facts claudecode.Facts
 	facts.Listed, facts.Error = list(ctx, target, conn, &facts)
+	facts.Error = withoutURLKeys(facts.Error, target)
 
 	as := claudecode.Target{Command: strings.Fields(target)}
+	if !isHTTP(target) && len(as.Command) == 0 {
+		return facts, errors.New(tryUsage)
+	}
 	if isHTTP(target) {
 		as = claudecode.Target{URL: target, SSE: conn.SSE, Headers: conn.Headers}
 	}
@@ -96,10 +105,16 @@ func gather(ctx context.Context, target string, conn mcpclient.Options) (claudec
 		return facts, nil
 	}
 	if !facts.Listed {
+		if len(conn.Headers) > 0 {
+			return facts, nil
+		}
 		if d, err := oauth.Discover(ctx, target, &http.Client{Timeout: dialTimeout}); err == nil {
 			report := oauth.Readiness(d)
 			facts.SignIn = &report
 		}
+		return facts, nil
+	}
+	if conn.SSE {
 		return facts, nil
 	}
 	err = replay(ctx, target, as, &facts)
@@ -130,8 +145,32 @@ func replay(ctx context.Context, target string, as claudecode.Target, facts *cla
 	if err != nil {
 		return err
 	}
+	if tried.Status == "connected" {
+		again, _, err := look(claudecode.NoChange)
+		if err != nil {
+			return err
+		}
+		if again.Status == "connected" {
+			facts.Repeated = false
+			return nil
+		}
+	}
 	facts.Tried = &tried
 	return nil
+}
+
+func withoutURLKeys(text, target string) string {
+	u, err := url.Parse(target)
+	if err != nil || !isHTTP(target) {
+		return text
+	}
+	if u.RawQuery != "" {
+		text = strings.ReplaceAll(text, u.RawQuery, "...")
+	}
+	if u.User != nil {
+		text = strings.ReplaceAll(text, u.User.String()+"@", "")
+	}
+	return text
 }
 
 func list(ctx context.Context, target string, conn mcpclient.Options, facts *claudecode.Facts) (bool, string) {
@@ -153,11 +192,12 @@ var tryVerdicts = map[claudecode.Verdict]string{
 	claudecode.Works:       "works in Claude Code",
 	claudecode.NeedsSignIn: "ready for a sign-in in Claude Code",
 	claudecode.Broken:      "does not work in Claude Code",
+	claudecode.Partial:     "connects, but Claude Code does not show every tool",
 	claudecode.Unclear:     "no clear answer",
 }
 
 func printTry(w io.Writer, s ui.Style, target string, r claudecode.Report) {
-	fmt.Fprintf(w, "%s %s\n\n", s.Bold(tryVerdicts[r.Verdict]), s.Dim(strings.TrimSpace("· "+target+" · Claude Code "+r.Version)))
+	fmt.Fprintf(w, "%s %s\n\n", s.Bold(tryVerdicts[r.Verdict]), s.Dim(strings.TrimSpace("· "+withoutURLKeys(target, target)+" · Claude Code "+r.Version)))
 	for _, step := range r.Steps {
 		fmt.Fprintf(w, "  %-4s  %-8s  %s\n", step.Status, step.Name, step.Message)
 		if step.Fix != "" {

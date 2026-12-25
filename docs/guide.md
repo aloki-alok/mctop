@@ -172,6 +172,29 @@ It checks for:
 
 Token counts are estimates. They cover each tool's name, description and input schema, which is what apps usually pass to the model. On 1,463 public servers the estimate was within 10% of a real tokenizer (o200k_base) for 83% of them. `--min-score N` exits 1 below N, so lint can gate CI. `--report json` prints the report as JSON.
 
+## Run your own Claude Code against a server
+
+`mctop try` starts the Claude Code on your machine with only your server connected, and reports each step.
+
+```
+$ mctop try https://mcp.deepwiki.com/mcp
+works in Claude Code · https://mcp.deepwiki.com/mcp · Claude Code 2.1.358
+
+  pass  start     the server answers and lists 3 tools
+  pass  connect   Claude Code connects
+  pass  tools     Claude Code shows 3 of 3 tools
+```
+
+- **start**: mctop itself reaches the server. A server that exits shows its own last error line.
+- **connect**: Claude Code reaches the server.
+- **tools**: Claude Code shows each tool the server lists. Tools marked for an app only are counted apart.
+- **sign-in**: for a server that asks for one, the setup is checked as `mctop auth` does. No sign-in is tried.
+- **fix**: when Claude Code fails where mctop does not, mctop repeats the connection through a recorder on your machine, prints each request with its answer, puts one fix in front of the server and runs Claude Code again. If Claude Code then connects, mctop takes the fix away and checks that it fails again, so a server that recovers by itself gets no false cause. SSE servers and local commands skip this step.
+
+Claude Code runs in a temporary profile without your login or keys, and mctop stops it before it asks a model, so the check is free. mctop lists tools and never calls one. It exits 0 when the server works or is ready for a sign-in, and 1 when it does not or when a tool is missing. `--report json` prints the report as JSON.
+
+It covers Claude Code only. Use `mctop clients` for the limits other clients publish.
+
 ## Check which clients a server works in
 
 Each MCP client has its own limits on tool counts, name lengths, description and instruction lengths, and transports. `mctop clients` checks a server against the limits each client publishes, and prints one line per client.

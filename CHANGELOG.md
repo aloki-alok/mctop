@@ -2,6 +2,12 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## Unreleased
+
+- `mctop try <target>` runs your own Claude Code against a server and names the step that breaks. When a request gets the wrong answer, it tries the fix and says if Claude Code then connects. It needs no API key, no Claude login and no model call.
+- A server that fails to start now shows its own last error line, such as "API_KEY is not set", in place of only "EOF".
+- The `heavy-tool` fix no longer says to move text into parameter descriptions, because that saves no tokens.
+
 ## v0.25.0 (2026-12-25)
 
 - Token counts now cover only what apps usually pass to the model: each tool's name, description and input schema. The old count also included output schemas, annotations and icons, so it ran high. GitHub's server went from about 52,758 tokens to 12,605. Fewer tools get `heavy-tool` and `heavy-tool-list`, so some scores go up.

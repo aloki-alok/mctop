@@ -6,12 +6,26 @@
 [![go reference](https://pkg.go.dev/badge/github.com/aloki-alok/mctop.svg)](https://pkg.go.dev/github.com/aloki-alok/mctop/mcpclient)
 [![openssf scorecard](https://api.scorecard.dev/projects/github.com/aloki-alok/mctop/badge)](https://scorecard.dev/viewer/?uri=github.com/aloki-alok/mctop)
 
-mctop shows you why AI agents skip or misuse the tools on your MCP server, and how to fix each one.
-It scores the tool list in seconds with no API key, fails your build when a tool breaks, and measures how often a real model finishes the job.
+mctop runs your own Claude Code against your MCP server, and names the step that breaks and the fix.
+It needs no API key and no model call. It also checks sign-in, costs and tool text, and fails your build when a tool breaks.
 
 **[Score your server in the browser](https://mctop.org/score/)** · [Docs](https://mctop.org/docs/) · [Leaderboard](https://mctop.org/leaderboard/)
 
 ![mctop browsing an MCP server, calling a tool, and showing the protocol trace](./docs/demo.gif)
+
+## See if your server works in Claude Code
+
+```
+$ mctop try https://your-server.example/mcp
+does not work in Claude Code · https://your-server.example/mcp · Claude Code 2.1.358
+
+  pass  start     the server answers and lists 10 tools
+  fail  connect   Claude Code asks for a sign-in, yet mctop lists the tools without one: the server answered server/discover with 401
+                  fix: answer a method the server does not know with JSON-RPC error -32601, and keep 401 for requests that need a sign-in
+  pass  fix       tried it: with only this change, Claude Code connects and shows 10 of 10 tools
+```
+
+That is a real public server, with its address removed. mctop put the fix in front of the server and ran Claude Code again to prove it.
 
 ## See what an agent sees
 
@@ -42,6 +56,7 @@ Pick one. mctop is a single program for macOS, Linux and Windows. On Windows, do
 ## Try it
 
 ```
+mctop try https://mcp.deepwiki.com/mcp            # see if it works in your Claude Code
 mctop https://mcp.deepwiki.com/mcp                # browse the tools and call them
 mctop lint "uvx mcp-server-time"                  # score a server for agents
 mctop clients https://mcp.deepwiki.com/mcp        # check it against each client's limits
@@ -87,6 +102,7 @@ The badge follows the newest scan of public servers. Put your server's address i
 | Get clearer tool descriptions, kept only if agents pass more | [`mctop fix`](https://mctop.org/docs/#fix) |
 | Catch a broken tool in CI | [`mctop test`](https://mctop.org/docs/#test) |
 | Check that Claude and other clients can sign in with OAuth | [`mctop auth`](https://mctop.org/docs/#auth) |
+| See if the server works in the real Claude Code | [`mctop try`](https://mctop.org/docs/#try) |
 | See which clients would cut your server short | [`mctop clients`](https://mctop.org/docs/#clients) |
 | Call a tool from a script | [`mctop call`](https://mctop.org/docs/#call) |
 | Let your coding agent run these checks | [`mctop mcp`](https://mctop.org/docs/#agents) |
@@ -102,6 +118,7 @@ explore
 
 check
   mctop lint <target>           score the tool list for agents, no API key needed
+  mctop try <target>            run your own Claude Code against the server and name the step that breaks
   mctop clients <target>        which MCP clients the server works in, and why not
   mctop auth <url>              check that clients can sign in, claude.ai included
 

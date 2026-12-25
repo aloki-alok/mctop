@@ -10,13 +10,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
 
-const serverName = "s"
+const (
+	serverName = "s"
+	nowhere    = "http://127.0.0.1:9"
+)
 
-var ErrMissing = errors.New("Claude Code is not installed: https://code.claude.com/docs/en/setup")
+var ErrMissing = errors.New("the claude command was not found, so Claude Code is not installed: https://code.claude.com/docs/en/setup")
 
 type Target struct {
 	URL     string
@@ -33,7 +37,11 @@ type Seen struct {
 
 func (t Target) config() map[string]any {
 	if t.URL == "" {
-		return map[string]any{"command": t.Command[0], "args": t.Command[1:]}
+		config := map[string]any{"command": t.Command[0], "args": t.Command[1:]}
+		if keys := loginOnly(os.Environ()); len(keys) > 0 {
+			config["env"] = keys
+		}
+		return config
 	}
 	kind := "http"
 	if t.SSE {
@@ -65,12 +73,18 @@ func Look(ctx context.Context, target Target) (Seen, error) {
 		return Seen{}, err
 	}
 
+	stopped := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, program, "-p", "ok", "--strict-mcp-config", "--mcp-config", config,
 		"--setting-sources", "", "--tools", "", "--no-session-persistence", "--output-format", "stream-json", "--verbose")
-	cmd.Env = append(withoutLogin(os.Environ()), "CLAUDE_CONFIG_DIR="+filepath.Join(profile, "claude"))
-	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.Env = append(withoutLogin(os.Environ()), "CLAUDE_CONFIG_DIR="+filepath.Join(profile, "claude"), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "ANTHROPIC_BASE_URL="+nowhere)
+	cmd.Cancel = func() error {
+		if cmd.Process.Signal(os.Interrupt) != nil {
+			return cmd.Process.Kill()
+		}
+		return nil
+	}
 	cmd.WaitDelay = 3 * time.Second
 	var complaint bytes.Buffer
 	cmd.Stderr = &complaint
@@ -84,20 +98,31 @@ func Look(ctx context.Context, target Target) (Seen, error) {
 	seen, found := readInit(bufio.NewReader(out))
 	cancel()
 	_ = cmd.Wait()
+	if !found && stopped.Err() != nil {
+		return Seen{}, fmt.Errorf("stopped before Claude Code reported the server: %w", stopped.Err())
+	}
 	if !found {
-		return Seen{}, fmt.Errorf("Claude Code stopped before it reported the server: %s", strings.TrimSpace(complaint.String()))
+		return Seen{}, fmt.Errorf("no report about the server from Claude Code: %s", strings.TrimSpace(complaint.String()))
 	}
 	return seen, nil
 }
 
+func forClaudeCode(e string) bool {
+	return strings.HasPrefix(e, "ANTHROPIC_") || strings.HasPrefix(e, "CLAUDE")
+}
+
 func withoutLogin(env []string) []string {
-	var kept []string
+	return slices.DeleteFunc(slices.Clone(env), forClaudeCode)
+}
+
+func loginOnly(env []string) map[string]string {
+	keys := map[string]string{}
 	for _, e := range env {
-		if !strings.HasPrefix(e, "ANTHROPIC_") && !strings.HasPrefix(e, "CLAUDE") {
-			kept = append(kept, e)
+		if name, value, ok := strings.Cut(e, "="); ok && forClaudeCode(e) {
+			keys[name] = value
 		}
 	}
-	return kept
+	return keys
 }
 
 func readInit(r *bufio.Reader) (Seen, bool) {

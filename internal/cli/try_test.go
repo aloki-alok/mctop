@@ -1,0 +1,276 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/aloki-alok/mctop/internal/claudecode"
+	"github.com/aloki-alok/mctop/internal/ui"
+	"github.com/aloki-alok/mctop/mcpclient"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+const standInFlag = "MCTOP_TEST_STAND_IN_CLAUDE"
+
+func TestMain(m *testing.M) {
+	if target := os.Getenv("MCTOP_TEST_TRY"); target != "" && len(os.Args) == 1 {
+		os.Exit(Try([]string{target}))
+	}
+	if os.Getenv(standInFlag) != "" {
+		standInClaude(os.Args[1:])
+		return
+	}
+	os.Exit(m.Run())
+}
+
+func standInClaude(args []string) {
+	for _, needed := range []string{"--strict-mcp-config", "--setting-sources", "--tools"} {
+		if !slices.Contains(args, needed) {
+			fmt.Fprintln(os.Stderr, "started without", needed)
+			os.Exit(1)
+		}
+	}
+	path := args[slices.Index(args, "--mcp-config")+1]
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		fmt.Fprintln(os.Stderr, "other users can read the settings")
+		os.Exit(1)
+	}
+	raw, _ := os.ReadFile(path)
+	var config struct {
+		Servers map[string]struct {
+			Type, URL string
+			Headers   map[string]string
+			Env       map[string]string
+		} `json:"mcpServers"`
+	}
+	_ = json.Unmarshal(raw, &config)
+	if waiting := os.Getenv("MCTOP_TEST_WAITING"); waiting != "" {
+		_ = os.WriteFile(waiting, nil, 0o600)
+		time.Sleep(20 * time.Second)
+	}
+	server := config.Servers["s"]
+	post := func(method string) int {
+		req, _ := http.NewRequest(http.MethodPost, server.URL, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"`+method+`","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"claude-code","version":"1"}}}`))
+		req.Header.Set("User-Agent", "claude-code/9")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		for k, v := range server.Headers {
+			req.Header.Set(k, v)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0
+		}
+		defer res.Body.Close()
+		return res.StatusCode
+	}
+	status, tools := "connected", `"mcp__s__find"`
+	if server.URL == "" {
+		if server.Env["ANTHROPIC_API_KEY"] == "" {
+			status, tools = "failed", ""
+		}
+	} else if post("server/discover") == 401 || post("initialize") == 401 {
+		status, tools = "needs-auth", ""
+	}
+	fmt.Printf(`{"type":"system","subtype":"init","claude_code_version":"9","tools":[%s],"mcp_servers":[{"name":"s","status":%q}]}`+"\n", tools, status)
+}
+
+func useStandIn(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte("#!/bin/sh\nexec '"+os.Args[0]+"' \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv(standInFlag, "1")
+}
+
+func mcpServer(t *testing.T, refuse func(r *http.Request, method string) int) string {
+	t.Helper()
+	server := sdk.NewServer(&sdk.Implementation{Name: "records", Version: "1"}, nil)
+	sdk.AddTool(server, &sdk.Tool{Name: "find", Description: "Find a record by its id."}, func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, any, error) {
+		t.Error("mctop try called a tool")
+		return nil, nil, nil
+	})
+	handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		var message struct{ Method string }
+		_ = json.Unmarshal(body, &message)
+		if code := refuse(r, message.Method); code != 0 {
+			w.WriteHeader(code)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(s.Close)
+	return s.URL
+}
+
+func judged(t *testing.T, target string, conn mcpclient.Options) (claudecode.Report, string) {
+	t.Helper()
+	facts, err := gather(context.Background(), target, conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := claudecode.Judge(facts)
+	raw, _ := json.Marshal(report)
+	return report, string(raw)
+}
+
+func fromClaude(r *http.Request) bool { return strings.Contains(r.UserAgent(), "claude-code") }
+
+func TestTryProvesTheFixForAnUnknownMethod(t *testing.T) {
+	useStandIn(t)
+	target := mcpServer(t, func(_ *http.Request, method string) int {
+		if method == "server/discover" {
+			return http.StatusUnauthorized
+		}
+		return 0
+	})
+	r, said := judged(t, target, mcpclient.Options{})
+	if r.Verdict != claudecode.Broken || !strings.Contains(said, "with only this change, Claude Code connects") {
+		t.Errorf("got %s", said)
+	}
+}
+
+func TestTryDoesNotCreditAFixWhenTheFailureStopsByItself(t *testing.T) {
+	useStandIn(t)
+	var refused atomic.Int32
+	target := mcpServer(t, func(r *http.Request, method string) int {
+		if fromClaude(r) && method == "initialize" && refused.Add(1) <= 2 {
+			return http.StatusUnauthorized
+		}
+		return 0
+	})
+	_, said := judged(t, target, mcpclient.Options{})
+	if strings.Contains(said, "with only this change, Claude Code connects") || strings.Contains(said, "treat every user agent the same") {
+		t.Errorf("a server that recovered by itself was called fixed: %s", said)
+	}
+}
+
+func TestTryNeverPassesAServerWhoseToolsItCouldNotList(t *testing.T) {
+	useStandIn(t)
+	target := mcpServer(t, func(_ *http.Request, method string) int {
+		if method == "tools/list" {
+			return http.StatusInternalServerError
+		}
+		return 0
+	})
+	if r, said := judged(t, target, mcpclient.Options{}); r.Verdict == claudecode.Works {
+		t.Errorf("no tool was checked, yet it works: %s", said)
+	}
+}
+
+func TestTryGivesAStdioServerTheKeysClaudeCodeMustNotHave(t *testing.T) {
+	useStandIn(t)
+	t.Setenv("ANTHROPIC_API_KEY", "key")
+	facts, err := gather(context.Background(), "sh -c exit", mcpclient.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if facts.Seen.Status != "connected" {
+		t.Error("the server lost ANTHROPIC_API_KEY, so mctop broke it")
+	}
+}
+
+func TestTryDoesNotBlameARecorderItNeverRan(t *testing.T) {
+	report := claudecode.Judge(claudecode.Facts{Listed: true, Seen: claudecode.Seen{Status: "failed"}})
+	raw, _ := json.Marshal(report)
+	if strings.Contains(string(raw), "recorder") {
+		t.Errorf("got %s", raw)
+	}
+}
+
+func TestTryKeepsURLKeysOutOfTheReport(t *testing.T) {
+	useStandIn(t)
+	target := mcpServer(t, func(*http.Request, string) int { return http.StatusBadGateway }) + "/mcp?key=private"
+	facts, err := gather(context.Background(), target, mcpclient.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	printTry(&out, ui.Style{}, target, claudecode.Judge(facts))
+	if strings.Contains(out.String(), "private") {
+		t.Errorf("got %s", out.String())
+	}
+}
+
+func TestTryPassesHeadersToClaudeCode(t *testing.T) {
+	useStandIn(t)
+	target := mcpServer(t, func(r *http.Request, _ string) int {
+		if r.Header.Get("Authorization") != "Bearer right" {
+			return http.StatusUnauthorized
+		}
+		return 0
+	})
+	if r, said := judged(t, target, mcpclient.Options{Headers: map[string]string{"Authorization": "Bearer right"}}); r.Verdict != claudecode.Works {
+		t.Errorf("got %s", said)
+	}
+	if r, said := judged(t, target, mcpclient.Options{Headers: map[string]string{"Authorization": "Bearer wrong"}}); r.Verdict != claudecode.Broken {
+		t.Errorf("a refused key is not ready for a sign-in: %s", said)
+	}
+}
+
+func TestAStoppedTryLeavesNoKeysBehind(t *testing.T) {
+	useStandIn(t)
+	temp, waiting := t.TempDir(), filepath.Join(t.TempDir(), "waiting")
+	target := mcpServer(t, func(*http.Request, string) int { return 0 })
+	cmd := exec.Command(os.Args[0])
+	cmd.Env = append(os.Environ(), "MCTOP_TEST_TRY="+target, "MCTOP_TEST_WAITING="+waiting, "TMPDIR="+temp)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for began := time.Now(); time.Since(began) < 10*time.Second; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(waiting); err == nil {
+			break
+		}
+	}
+	if left, _ := filepath.Glob(filepath.Join(temp, "mctop-try-*")); len(left) != 1 {
+		t.Fatalf("Claude Code never started: %v", left)
+	}
+	_ = cmd.Process.Signal(syscall.SIGTERM)
+	if err := cmd.Wait(); err == nil {
+		t.Error("a stopped check exited 0")
+	}
+	if left, _ := filepath.Glob(filepath.Join(temp, "mctop-try-*")); len(left) != 0 {
+		t.Errorf("the keys are still in %v", left)
+	}
+}
+
+func TestTryExitsZeroOnlyWhenTheServerWorks(t *testing.T) {
+	useStandIn(t)
+	temp := t.TempDir()
+	t.Setenv("TMPDIR", temp)
+	fine := mcpServer(t, func(*http.Request, string) int { return 0 })
+	broken := mcpServer(t, func(_ *http.Request, method string) int {
+		if method == "server/discover" {
+			return http.StatusUnauthorized
+		}
+		return 0
+	})
+	if code := Try([]string{fine}); code != 0 {
+		t.Errorf("a working server exits %d", code)
+	}
+	if code := Try([]string{broken}); code != 1 {
+		t.Errorf("a broken server exits %d", code)
+	}
+	if left, _ := filepath.Glob(filepath.Join(temp, "mctop-try-*")); len(left) != 0 {
+		t.Errorf("profiles left behind: %v", left)
+	}
+}

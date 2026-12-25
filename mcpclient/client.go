@@ -9,9 +9,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"net/http"
+	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -109,10 +112,12 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 	if err != nil {
 		return nil, err
 	}
-	stderr := &lastWords{}
+	stderr := &lastWords{ended: make(chan struct{})}
+	started := func() {}
 	if command, ok := transport.(*sdk.CommandTransport); ok {
-		command.Command.Stderr = stderr
-		command.Command.WaitDelay = stderrWaitDelay
+		started = stderr.listen(command.Command)
+	} else {
+		close(stderr.ended)
 	}
 	rec := &recorder{}
 	routes := &progressRoutes{}
@@ -125,6 +130,7 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 		transport = &sdk.LoggingTransport{Transport: transport, Writer: rec}
 	}
 	sess, err := client.Connect(ctx, transport, session)
+	started()
 	if err != nil {
 		if said := stderr.line(); said != "" {
 			return nil, fmt.Errorf("the server said %q: %w", said, err)
@@ -190,13 +196,31 @@ func transportFor(target string, opts Options) (sdk.Transport, error) {
 }
 
 const (
-	keptStderr      = 4096
-	stderrWaitDelay = 2 * time.Second
+	keptStderr = 4096
+	stderrWait = 500 * time.Millisecond
 )
 
+var errorLine = regexp.MustCompile(`(?i)^([\w.]*(error|exception)|fatal|panic)\b[^:]*:`)
+
 type lastWords struct {
-	mu   sync.Mutex
-	kept []byte
+	mu    sync.Mutex
+	kept  []byte
+	ended chan struct{}
+}
+
+func (l *lastWords) listen(command *exec.Cmd) (started func()) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		close(l.ended)
+		return func() {}
+	}
+	command.Stderr = w
+	go func() {
+		defer close(l.ended)
+		defer r.Close()
+		_, _ = io.Copy(l, r)
+	}()
+	return func() { _ = w.Close() }
 }
 
 func (l *lastWords) Write(p []byte) (int, error) {
@@ -210,10 +234,24 @@ func (l *lastWords) Write(p []byte) (int, error) {
 }
 
 func (l *lastWords) line() string {
+	select {
+	case <-l.ended:
+	case <-time.After(stderrWait):
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	lines := strings.Split(strings.TrimSpace(string(l.kept)), "\n")
-	return strings.TrimSpace(lines[len(lines)-1])
+	last, failure := "", ""
+	for _, line := range strings.Split(string(l.kept), "\n") {
+		line = strings.TrimRight(line, " \t\r")
+		if line == "" {
+			continue
+		}
+		last = strings.TrimSpace(line)
+		if errorLine.MatchString(line) {
+			failure = line
+		}
+	}
+	return cmp.Or(failure, last)
 }
 
 // Trace returns the JSON-RPC frames recorded so far, oldest first.

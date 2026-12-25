@@ -3,6 +3,7 @@ package mcpclient
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,5 +20,49 @@ func TestAFailedStartShowsTheServersOwnError(t *testing.T) {
 	_, err := Connect(ctx, server, Options{})
 	if err == nil || !strings.Contains(err.Error(), "API_KEY is not set") {
 		t.Errorf("got %v", err)
+	}
+}
+
+func connectError(t *testing.T, script string) string {
+	t.Helper()
+	server := filepath.Join(t.TempDir(), "server")
+	if err := os.WriteFile(server, []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err := Connect(ctx, server, Options{})
+	if err == nil {
+		t.Fatal("the server never answered, yet Connect worked")
+	}
+	return err.Error()
+}
+
+func TestAFailedStartPrefersTheErrorLineToTheLastLine(t *testing.T) {
+	got := connectError(t, "printf '%s\\n' 'Error: API_KEY is not set' '    at main.js:3' '' 'Node.js v26.15.1' >&2; exit 1\n")
+	if !strings.Contains(got, "API_KEY is not set") || strings.Contains(got, "Node.js") {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestAChildThatKeepsStderrOpenDoesNotDelayTheError(t *testing.T) {
+	began := time.Now()
+	got := connectError(t, "sleep 8 >/dev/null &\necho 'boom' >&2; exit 1\n")
+	if !strings.Contains(got, "boom") || time.Since(began) > 5*time.Second {
+		t.Errorf("after %s got %s", time.Since(began), got)
+	}
+}
+
+func TestAChildThatKeepsStderrOpenDoesNotBreakClose(t *testing.T) {
+	command := exec.Command("sh", "-c", "sleep 8 & exit 0")
+	stderr := &lastWords{ended: make(chan struct{})}
+	started := stderr.listen(command)
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	started()
+	began := time.Now()
+	if err := command.Wait(); err != nil || time.Since(began) > 2*time.Second {
+		t.Errorf("after %s got %v", time.Since(began), err)
 	}
 }

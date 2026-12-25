@@ -48,7 +48,7 @@ func TestLookKeepsTheUsersLoginAndKeysOut(t *testing.T) {
 	fakeClaude(t, `env > "$LOOK_OUT"; echo "$@" >> "$LOOK_OUT"
 echo '{"type":"system","subtype":"init","tools":[],"mcp_servers":[{"name":"s","status":"connected"}]}'
 `)
-	if _, err := Look(context.Background(), Target{URL: "https://example.com/mcp", Headers: map[string]string{"Authorization": "Bearer private"}}); err != nil {
+	if _, err := Look(context.Background(), Target{URL: "https://example.com/mcp", Headers: map[string]string{"Authorization": "Bearer hidden-header"}}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(out)
@@ -56,11 +56,27 @@ echo '{"type":"system","subtype":"init","tools":[],"mcp_servers":[{"name":"s","s
 		t.Fatal(err)
 	}
 	got := string(b)
-	if strings.Contains(got, "secret") || strings.Contains(got, "private") {
+	if strings.Contains(got, "secret") || strings.Contains(got, "hidden-header") {
 		t.Error("a login, key or header reached the environment or the command line")
+	}
+	if !strings.Contains(got, "ANTHROPIC_BASE_URL=http://127.0.0.1:9") {
+		t.Error("a model turn could reach the API and cost money")
 	}
 	if !strings.Contains(got, "SERVER_KEY=kept") || !strings.Contains(got, "CLAUDE_CONFIG_DIR=") {
 		t.Error("the server lost its own settings, or Claude Code ran in the user's profile")
+	}
+}
+
+func TestLookDoesNotDependOnAFirstSession(t *testing.T) {
+	fakeClaude(t, `[ "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = 1 ] && tools='"mcp__s__a","mcp__s__union"' || tools='"mcp__s__a"'
+echo '{"type":"system","subtype":"init","tools":['"$tools"'],"mcp_servers":[{"name":"s","status":"connected"}]}'
+`)
+	seen, err := Look(context.Background(), Target{URL: "https://example.com/mcp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(seen.Tools, "union") {
+		t.Error("a new profile that waits for feature flags hides tools that a normal session shows")
 	}
 }
 
