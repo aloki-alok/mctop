@@ -224,6 +224,16 @@ func TestTokensCountOnlyWhatAModelIsSent(t *testing.T) {
 	if tokens(&described) <= tokens(plain) {
 		t.Error("a longer description costs no extra tokens")
 	}
+	named := *plain
+	named.Name += strings.Repeat("_and_its_lines", 5)
+	if tokens(&named) <= tokens(plain) {
+		t.Error("a longer name costs no extra tokens")
+	}
+	markup, letters := *plain, *plain
+	markup.Description, letters.Description = strings.Repeat("<&>", 50), strings.Repeat("abc", 50)
+	if got, want := tokens(&markup), tokens(&letters); got != want {
+		t.Errorf("tokens = %d for 150 markup characters, want %d as for 150 letters", got, want)
+	}
 }
 
 func TestTokensLandNearARealTokenizer(t *testing.T) {
@@ -242,7 +252,7 @@ func TestTokensLandNearARealTokenizer(t *testing.T) {
 			"required": []any{"customer"},
 		},
 	}
-	if got := tokens(tool); got < o200kBase*85/100 || got > o200kBase*115/100 {
-		t.Errorf("tokens = %d, want within 15%% of the %d that o200k_base counts", got, o200kBase)
+	if got := tokens(tool); got < o200kBase*95/100 || got > o200kBase*105/100 {
+		t.Errorf("tokens = %d, want within 5%% of the %d that o200k_base counts", got, o200kBase)
 	}
 }

@@ -170,7 +170,7 @@ It checks for:
 - tokens and keys leaked in a tool definition, and parameters that take a credential,
 - free-form command, code and URL parameters with no enum or pattern.
 
-Token counts are estimates. They cover each tool's name, description and input schema, which is what apps usually pass to the model. On 1,463 public servers the estimate was within 10% of a real tokenizer (o200k_base) for 84% of them. `--min-score N` exits 1 below N, so lint can gate CI. `--report json` prints the report as JSON.
+Token counts are estimates. They cover each tool's name, description and input schema, which is what apps usually pass to the model. On 1,463 public servers the estimate was within 10% of a real tokenizer (o200k_base) for 83% of them. `--min-score N` exits 1 below N, so lint can gate CI. `--report json` prints the report as JSON.
 
 ## Check which clients a server works in
 
