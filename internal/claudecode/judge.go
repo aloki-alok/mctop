@@ -81,7 +81,7 @@ func Judge(f Facts) Report {
 			return r
 		}
 		if f.Listed && signInAsked {
-			add("connect", oauth.Warn, "Claude Code asks the user to sign in, and mctop cannot tell if your tools need it: the server publishes a sign-in, but did not refuse a call without one",
+			add("connect", oauth.Warn, "Claude Code asks the user to sign in, and mctop cannot tell if your tools need it: the server publishes a sign-in, but mctop saw no tool call refused without one",
 				"if the tools are open, answer a method the server does not know with JSON-RPC error -32601, not 401; if they need a sign-in, this is right")
 			r.Verdict = Unclear
 			return r

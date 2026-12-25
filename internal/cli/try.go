@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -206,11 +207,11 @@ func withoutURLKeys(text, target string) string {
 		return text
 	}
 	if _, query, ok := strings.Cut(target, "?"); ok && query != "" {
-		text = strings.ReplaceAll(text, query, "...")
+		text = strings.ReplaceAll(text, "?"+query, "?...")
 	}
 	if u, err := url.Parse(target); err == nil && u.User != nil {
-		text = strings.ReplaceAll(text, u.User.String()+"@", "")
-		text = strings.ReplaceAll(text, u.User.Username()+":xxxxx@", "")
+		login := regexp.MustCompile(`://` + regexp.QuoteMeta(url.User(u.User.Username()).String()) + `(:[^@/]*)?@`)
+		text = login.ReplaceAllString(text, "://")
 	}
 	return text
 }

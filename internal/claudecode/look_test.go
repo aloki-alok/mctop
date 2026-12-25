@@ -195,7 +195,7 @@ func TestAServerGetsTheSettingsItWouldHaveWithoutMctop(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "mine")
 	config := Target{Command: []string{"env"}}.config()
 	cmd := exec.Command(config["command"].(string), config["args"].([]string)...)
-	cmd.Env = append(os.Environ(), "ANTHROPIC_BASE_URL=http://127.0.0.1:9", "CLAUDE_CONFIG_DIR=/throwaway", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
+	cmd.Env = append(withoutLogin(os.Environ()), "ANTHROPIC_BASE_URL=http://127.0.0.1:9", "CLAUDE_CONFIG_DIR=/throwaway", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
 	for name, value := range config["env"].(map[string]string) {
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}
@@ -211,5 +211,31 @@ func TestAServerGetsTheSettingsItWouldHaveWithoutMctop(t *testing.T) {
 		if strings.Contains(got, name) {
 			t.Errorf("the server got %s from mctop, which the user never set", name)
 		}
+	}
+}
+
+func TestACommandPathMayHoldAnEqualsSign(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "e=q")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	server := filepath.Join(dir, "server")
+	if err := os.WriteFile(server, []byte("#!/bin/sh\necho \"ran $1\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := Target{Command: []string{server, "a b"}}.config()
+	out, err := exec.Command(config["command"].(string), config["args"].([]string)...).Output()
+	if err != nil || string(out) != "ran a b\n" {
+		t.Errorf("got %q, %v", out, err)
+	}
+}
+
+func TestWithoutAShellAServerStillGetsTheRealAPIAddress(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("ANTHROPIC_BASE_URL", "")
+	_ = os.Unsetenv("ANTHROPIC_BASE_URL")
+	config := Target{Command: []string{"server"}}.config()
+	if got := config["env"].(map[string]string)["ANTHROPIC_BASE_URL"]; config["command"] != "server" || got != "https://api.anthropic.com" {
+		t.Errorf("got %v", config)
 	}
 }

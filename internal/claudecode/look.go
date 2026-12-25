@@ -124,11 +124,23 @@ func asTheUserRunsIt(command []string) map[string]any {
 	var unset []string
 	for _, name := range setForClaudeCode {
 		if _, set := keys[name]; !set {
-			unset = append(unset, "-u", name)
+			unset = append(unset, name)
 		}
 	}
-	if program, err := exec.LookPath("env"); err == nil && runtime.GOOS != "windows" && len(unset) > 0 {
-		command = slices.Concat([]string{program}, unset, command)
+	shell, err := exec.LookPath("sh")
+	switch {
+	case len(unset) == 0:
+	case err == nil && runtime.GOOS != "windows":
+		script := "unset " + strings.Join(unset, " ") + `; exec "$@"`
+		command = slices.Concat([]string{shell, "-c", script, "sh"}, command)
+	default:
+		usual := map[string]string{"ANTHROPIC_BASE_URL": "https://api.anthropic.com"}
+		if home, err := os.UserHomeDir(); err == nil {
+			usual["CLAUDE_CONFIG_DIR"] = filepath.Join(home, ".claude")
+		}
+		for _, name := range unset {
+			keys[name] = usual[name]
+		}
 	}
 	return map[string]any{"command": command[0], "args": command[1:], "env": keys}
 }

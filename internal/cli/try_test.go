@@ -443,3 +443,11 @@ func TestAControlRunThatFailsAnotherWayProvesNothing(t *testing.T) {
 		t.Errorf("the server changed during the check: %s", said)
 	}
 }
+
+func TestHidingAURLKeyLeavesTheWordsAlone(t *testing.T) {
+	target := "https://TOKEN:pw@example.com/mcp?tools"
+	got := withoutURLKeys(`lists 3 tools; Post "https://TOKEN:***@example.com/mcp?tools"`, target)
+	if want := `lists 3 tools; Post "https://example.com/mcp?..."`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
