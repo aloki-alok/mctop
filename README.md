@@ -26,7 +26,7 @@ hf_whoami
 ```
 
 An agent that loads your tools reads the whole list again on every turn, a bit like reading the full menu before each bite.
-We linted 1,465 public servers picked at random, one per site, on 25 December 2026. The middle one costs about 1,900 tokens a turn, 12% cost more than 10,000, and 45% have a parameter with no description.
+We [measured 1,463 public servers](https://alokranjan.me/blog/mcp-server-cost/) picked at random, one per site, on 25 December 2026. The middle one adds about 1,300 tokens to every turn, 7% add more than 10,000, and 45% have a parameter with no description.
 
 ## Install
 
