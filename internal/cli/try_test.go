@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -80,7 +81,7 @@ func standInClaude(args []string) {
 	}
 	status, tools := "connected", `"mcp__s__find"`
 	if server.URL == "" {
-		if server.Env["ANTHROPIC_API_KEY"] == "" {
+		if server.Env["ANTHROPIC_API_KEY"] == "" || server.Env["ANTHROPIC_BASE_URL"] != "https://api.anthropic.com" {
 			status, tools = "failed", ""
 		}
 	} else if post("server/discover") == 401 || post("initialize") == 401 {
@@ -272,5 +273,57 @@ func TestTryExitsZeroOnlyWhenTheServerWorks(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(temp, "mctop-try-*")); len(left) != 0 {
 		t.Errorf("profiles left behind: %v", left)
+	}
+}
+
+func TestARefusedKeyIsNotReadyForASignIn(t *testing.T) {
+	useStandIn(t)
+	var base string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp":
+			fmt.Fprintf(w, `{"resource":%q,"authorization_servers":[%q]}`, base+"/mcp", base)
+		case "/.well-known/oauth-authorization-server":
+			fmt.Fprintf(w, `{"issuer":%q,"authorization_endpoint":%q,"token_endpoint":%q,"registration_endpoint":%q,"response_types_supported":["code"],"code_challenge_methods_supported":["S256"]}`, base, base+"/a", base+"/t", base+"/r")
+		default:
+			w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+base+`/.well-known/oauth-protected-resource"`)
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer s.Close()
+	base = s.URL
+	if r, said := judged(t, base+"/mcp", mcpclient.Options{}); r.Verdict != claudecode.NeedsSignIn {
+		t.Fatalf("without a key this server is ready for a sign-in: %s", said)
+	}
+	if r, said := judged(t, base+"/mcp", mcpclient.Options{Headers: map[string]string{"Authorization": "Bearer wrong"}}); r.Verdict != claudecode.Broken {
+		t.Errorf("the key was refused, yet mctop says %s", said)
+	}
+}
+
+func TestAStoppedSignInCheckMakesNoReport(t *testing.T) {
+	useStandIn(t)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	target := mcpServer(t, func(r *http.Request, _ string) int {
+		if strings.Contains(r.URL.Path, ".well-known") {
+			stop()
+		}
+		return http.StatusUnauthorized
+	})
+	if facts, err := gather(ctx, target+"/mcp", mcpclient.Options{}); err == nil {
+		t.Errorf("the check was stopped, yet it reports %+v", facts)
+	}
+}
+
+func TestNoFormOfAURLKeyIsPrinted(t *testing.T) {
+	for _, target := range []string{"https://hidden:pw@example.com/mcp", "https://hidden@example.com/mcp", "https://example.com/%zz?key=hidden", "https://example.com/mcp?key=hid%64en&a=hidden"} {
+		text := `connect to "` + target + `": Post "https://hidden:xxxxx@example.com/mcp"`
+		if u, err := url.Parse(target); err != nil || u.User == nil {
+			text = target
+		}
+		if got := withoutURLKeys(text, target); strings.Contains(got, "hidden") {
+			t.Errorf("%s gives %s", target, got)
+		}
 	}
 }

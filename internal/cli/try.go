@@ -112,6 +112,9 @@ func gather(ctx context.Context, target string, conn mcpclient.Options) (claudec
 			report := oauth.Readiness(d)
 			facts.SignIn = &report
 		}
+		if ctx.Err() != nil {
+			return facts, fmt.Errorf("stopped before the check ended: %w", ctx.Err())
+		}
 		return facts, nil
 	}
 	if conn.SSE {
@@ -150,7 +153,7 @@ func replay(ctx context.Context, target string, as claudecode.Target, facts *cla
 		if err != nil {
 			return err
 		}
-		if again.Status == "connected" {
+		if again.Status != facts.Seen.Status {
 			facts.Repeated = false
 			return nil
 		}
@@ -160,15 +163,15 @@ func replay(ctx context.Context, target string, as claudecode.Target, facts *cla
 }
 
 func withoutURLKeys(text, target string) string {
-	u, err := url.Parse(target)
-	if err != nil || !isHTTP(target) {
+	if !isHTTP(target) {
 		return text
 	}
-	if u.RawQuery != "" {
-		text = strings.ReplaceAll(text, u.RawQuery, "...")
+	if _, query, ok := strings.Cut(target, "?"); ok && query != "" {
+		text = strings.ReplaceAll(text, query, "...")
 	}
-	if u.User != nil {
+	if u, err := url.Parse(target); err == nil && u.User != nil {
 		text = strings.ReplaceAll(text, u.User.String()+"@", "")
+		text = strings.ReplaceAll(text, u.User.Username()+":xxxxx@", "")
 	}
 	return text
 }

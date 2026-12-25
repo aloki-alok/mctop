@@ -27,6 +27,7 @@ type Client struct {
 	sess     *sdk.ClientSession
 	rec      *recorder
 	progress *progressRoutes
+	stderr   *lastWords
 }
 
 type Progress struct {
@@ -132,12 +133,14 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 	sess, err := client.Connect(ctx, transport, session)
 	started()
 	if err != nil {
-		if said := stderr.line(); said != "" {
+		said := stderr.line()
+		stderr.stop()
+		if said != "" {
 			return nil, fmt.Errorf("the server said %q: %w", said, err)
 		}
 		return nil, err
 	}
-	return &Client{sess: sess, rec: rec, progress: routes}, nil
+	return &Client{sess: sess, rec: rec, progress: routes, stderr: stderr}, nil
 }
 
 func notifyOptions(notify func(string, any)) *sdk.ClientOptions {
@@ -206,6 +209,13 @@ type lastWords struct {
 	mu    sync.Mutex
 	kept  []byte
 	ended chan struct{}
+	pipe  *os.File
+}
+
+func (l *lastWords) stop() {
+	if l != nil && l.pipe != nil {
+		_ = l.pipe.Close()
+	}
 }
 
 func (l *lastWords) listen(command *exec.Cmd) (started func()) {
@@ -214,10 +224,9 @@ func (l *lastWords) listen(command *exec.Cmd) (started func()) {
 		close(l.ended)
 		return func() {}
 	}
-	command.Stderr = w
+	command.Stderr, l.pipe = w, r
 	go func() {
 		defer close(l.ended)
-		defer r.Close()
 		_, _ = io.Copy(l, r)
 	}()
 	return func() { _ = w.Close() }
@@ -269,7 +278,10 @@ func (h headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error)
 }
 
 // Close ends the session and stops the spawned server.
-func (c *Client) Close() error { return c.sess.Close() }
+func (c *Client) Close() error {
+	defer c.stderr.stop()
+	return c.sess.Close()
+}
 
 // Server reports the connected server's name and version, if it advertised them.
 func (c *Client) Server() (name, version string) {

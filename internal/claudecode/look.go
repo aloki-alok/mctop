@@ -37,11 +37,7 @@ type Seen struct {
 
 func (t Target) config() map[string]any {
 	if t.URL == "" {
-		config := map[string]any{"command": t.Command[0], "args": t.Command[1:]}
-		if keys := loginOnly(os.Environ()); len(keys) > 0 {
-			config["env"] = keys
-		}
-		return config
+		return map[string]any{"command": t.Command[0], "args": t.Command[1:], "env": serverEnv(os.Environ())}
 	}
 	kind := "http"
 	if t.SSE {
@@ -115,8 +111,11 @@ func withoutLogin(env []string) []string {
 	return slices.DeleteFunc(slices.Clone(env), forClaudeCode)
 }
 
-func loginOnly(env []string) map[string]string {
-	keys := map[string]string{}
+func serverEnv(env []string) map[string]string {
+	keys := map[string]string{"ANTHROPIC_BASE_URL": "https://api.anthropic.com", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": ""}
+	if home, err := os.UserHomeDir(); err == nil {
+		keys["CLAUDE_CONFIG_DIR"] = filepath.Join(home, ".claude")
+	}
 	for _, e := range env {
 		if name, value, ok := strings.Cut(e, "="); ok && forClaudeCode(e) {
 			keys[name] = value

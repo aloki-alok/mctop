@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -64,5 +65,18 @@ func TestAChildThatKeepsStderrOpenDoesNotBreakClose(t *testing.T) {
 	began := time.Now()
 	if err := command.Wait(); err != nil || time.Since(began) > 2*time.Second {
 		t.Errorf("after %s got %v", time.Since(began), err)
+	}
+}
+
+func TestConnectLeavesNoReaderBehind(t *testing.T) {
+	before := runtime.NumGoroutine()
+	for range 5 {
+		connectError(t, "sleep 8 >/dev/null &\necho boom >&2; exit 1\n")
+	}
+	for began := time.Now(); runtime.NumGoroutine() > before+1 && time.Since(began) < 2*time.Second; {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if after := runtime.NumGoroutine(); after > before+1 {
+		t.Errorf("%d goroutines became %d after 5 failed starts", before, after)
 	}
 }
