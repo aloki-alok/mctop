@@ -18,10 +18,10 @@ It scores the tool list in seconds with no API key, fails your build when a tool
 ```
 $ mctop lint https://huggingface.co/mcp
 co.huggingface/mcp 0.5.9 · MCP 2026-07-28
-score 91/100 · 3 tools · about 4570 tokens per agent turn
+score 94/100 · 3 tools · about 1657 tokens per agent turn
 
-hf_whoami
-  medium  heavy-tool             this tool costs about 1701 tokens on every agent turn
+hf_fs
+  medium  heavy-tool             this tool costs about 1115 tokens on every agent turn
                                  fix: shorten the description and move examples into the parameter descriptions
 ```
 
@@ -59,7 +59,7 @@ permissions:
   pull-requests: write
 steps:
   - uses: actions/checkout@v7
-  - uses: aloki-alok/mctop@v0.24.0
+  - uses: aloki-alok/mctop@v0.25.0
     with:
       target: node dist/server.js
       min-score: 85

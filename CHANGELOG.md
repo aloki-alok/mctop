@@ -2,6 +2,10 @@
 
 Each release, newest first. Full notes and binaries are on the [releases page](https://github.com/aloki-alok/mctop/releases).
 
+## v0.25.0 (2026-12-25)
+
+- Token counts now cover only what apps usually pass to the model: each tool's name, description and input schema. The old count also included output schemas, annotations and icons, so it ran high. GitHub's server went from about 52,758 tokens to 12,605. Fewer tools get `heavy-tool` and `heavy-tool-list`, so some scores go up.
+
 ## v0.24.0 (2026-12-25)
 
 - A GitHub Action scores your server on each pull request, fails the build below a score you set, and can keep one comment with the result.
