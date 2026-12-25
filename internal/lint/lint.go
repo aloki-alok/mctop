@@ -170,7 +170,7 @@ func toolFindings(t *sdk.Tool, n int) []Finding {
 	}
 	if n > heavyToolTokens {
 		add("heavy-tool", Medium, fmt.Sprintf("this tool costs about %d tokens on every agent turn", n),
-			"shorten the description and move examples into the parameter descriptions")
+			"cut words from the description and the parameters: text costs the same in either place")
 	}
 	return fs
 }

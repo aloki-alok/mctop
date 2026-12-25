@@ -109,6 +109,11 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 	if err != nil {
 		return nil, err
 	}
+	stderr := &lastWords{}
+	if command, ok := transport.(*sdk.CommandTransport); ok {
+		command.Command.Stderr = stderr
+		command.Command.WaitDelay = stderrWaitDelay
+	}
 	rec := &recorder{}
 	routes := &progressRoutes{}
 	copts := notifyOptions(opts.Notify)
@@ -121,6 +126,9 @@ func connectAt(ctx context.Context, target string, opts Options, session *sdk.Cl
 	}
 	sess, err := client.Connect(ctx, transport, session)
 	if err != nil {
+		if said := stderr.line(); said != "" {
+			return nil, fmt.Errorf("the server said %q: %w", said, err)
+		}
 		return nil, err
 	}
 	return &Client{sess: sess, rec: rec, progress: routes}, nil
@@ -179,6 +187,33 @@ func transportFor(target string, opts Options) (sdk.Transport, error) {
 		return nil, fmt.Errorf("empty command")
 	}
 	return &sdk.CommandTransport{Command: exec.Command(argv[0], argv[1:]...)}, nil
+}
+
+const (
+	keptStderr      = 4096
+	stderrWaitDelay = 2 * time.Second
+)
+
+type lastWords struct {
+	mu   sync.Mutex
+	kept []byte
+}
+
+func (l *lastWords) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.kept = append(l.kept, p...)
+	if extra := len(l.kept) - keptStderr; extra > 0 {
+		l.kept = l.kept[extra:]
+	}
+	return len(p), nil
+}
+
+func (l *lastWords) line() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	lines := strings.Split(strings.TrimSpace(string(l.kept)), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
 }
 
 // Trace returns the JSON-RPC frames recorded so far, oldest first.

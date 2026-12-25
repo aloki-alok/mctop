@@ -22,7 +22,7 @@ score 94/100 · 3 tools · about 1657 tokens per agent turn
 
 hf_fs
   medium  heavy-tool             this tool costs about 1115 tokens on every agent turn
-                                 fix: shorten the description and move examples into the parameter descriptions
+                                 fix: cut words from the description and the parameters: text costs the same in either place
 ```
 
 An agent that loads your tools reads the whole list again on every turn, a bit like reading the full menu before each bite.
