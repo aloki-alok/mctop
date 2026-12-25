@@ -1,8 +1,10 @@
 package lint
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"unicode"
@@ -18,6 +20,7 @@ const (
 	minDescriptionWords = 5
 	overlapThreshold    = 0.8
 	minOverlapWords     = 4
+	bytesPerToken       = 4.2
 )
 
 var (
@@ -102,11 +105,18 @@ func penalty(fs []Finding) int {
 }
 
 func tokens(t *sdk.Tool) int {
-	b, err := json.Marshal(t)
+	var sent bytes.Buffer
+	enc := json.NewEncoder(&sent)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(struct {
+		Name        string `json:"name"`
+		Description string `json:"description,omitempty"`
+		InputSchema any    `json:"input_schema"`
+	}{t.Name, t.Description, t.InputSchema})
 	if err != nil {
 		return 0
 	}
-	return (len(b) + 3) / 4
+	return int(math.Ceil(float64(sent.Len()) / bytesPerToken))
 }
 
 func serverFindings(s Server, total int) []Finding {
