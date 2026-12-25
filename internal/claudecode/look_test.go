@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -181,5 +182,34 @@ func TestRecorderCanSendMctopsUserAgent(t *testing.T) {
 	}
 	if _, got := throughRecorder(t, NoChange, echo, `{}`); got != "claude-code/2" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestAServerGetsTheSettingsItWouldHaveWithoutMctop(t *testing.T) {
+	for _, name := range []string{"ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "ANTHROPIC_API_KEY"} {
+		if value, set := os.LookupEnv(name); set {
+			t.Setenv(name, value)
+			_ = os.Unsetenv(name)
+		}
+	}
+	t.Setenv("ANTHROPIC_API_KEY", "mine")
+	config := Target{Command: []string{"env"}}.config()
+	cmd := exec.Command(config["command"].(string), config["args"].([]string)...)
+	cmd.Env = append(os.Environ(), "ANTHROPIC_BASE_URL=http://127.0.0.1:9", "CLAUDE_CONFIG_DIR=/throwaway", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
+	for name, value := range config["env"].(map[string]string) {
+		cmd.Env = append(cmd.Env, name+"="+value)
+	}
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(out)
+	if !strings.Contains(got, "ANTHROPIC_API_KEY=mine") {
+		t.Error("the server lost its key")
+	}
+	for _, name := range []string{"ANTHROPIC_BASE_URL=", "CLAUDE_CONFIG_DIR=", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="} {
+		if strings.Contains(got, name) {
+			t.Errorf("the server got %s from mctop, which the user never set", name)
+		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
 	"net/url"
 	"os"
 	"os/exec"
@@ -20,7 +21,6 @@ import (
 	"time"
 
 	"github.com/aloki-alok/mctop/internal/claudecode"
-	"github.com/aloki-alok/mctop/internal/oauth"
 	"github.com/aloki-alok/mctop/internal/ui"
 	"github.com/aloki-alok/mctop/mcpclient"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -82,11 +82,17 @@ func standInClaude(args []string) {
 	}
 	status, tools := "connected", `"mcp__s__find"`
 	if server.URL == "" {
-		if server.Env["ANTHROPIC_API_KEY"] == "" || server.Env["ANTHROPIC_BASE_URL"] != "https://api.anthropic.com" {
+		if server.Env["ANTHROPIC_API_KEY"] == "" {
 			status, tools = "failed", ""
 		}
-	} else if post("server/discover") == 401 || post("initialize") == 401 {
-		status, tools = "needs-auth", ""
+	} else {
+		for _, code := range []int{post("server/discover"), post("initialize")} {
+			if code == 401 {
+				status, tools = "needs-auth", ""
+			} else if code >= 500 {
+				status, tools = "failed", ""
+			}
+		}
 	}
 	fmt.Printf(`{"type":"system","subtype":"init","claude_code_version":"9","tools":[%s],"mcp_servers":[{"name":"s","status":%q}]}`+"\n", tools, status)
 }
@@ -126,11 +132,10 @@ func mcpServer(t *testing.T, refuse func(r *http.Request, method string) int) st
 
 func judged(t *testing.T, target string, conn mcpclient.Options) (claudecode.Report, string) {
 	t.Helper()
-	facts, err := gather(context.Background(), target, conn)
+	report, err := check(context.Background(), target, conn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	report := claudecode.Judge(facts)
 	raw, _ := json.Marshal(report)
 	return report, string(raw)
 }
@@ -349,9 +354,92 @@ func TestAnOpenToolListIsNotAnOpenServer(t *testing.T) {
 	}
 }
 
-func TestPublishedSignInMeansTheSignInIsWanted(t *testing.T) {
-	report := claudecode.Judge(claudecode.Facts{Listed: true, Seen: claudecode.Seen{Status: "needs-auth"}, SignIn: &oauth.Report{NeedsSignIn: true}})
-	if report.Verdict != claudecode.NeedsSignIn {
-		t.Errorf("got %+v", report)
+func withSignIn(t *testing.T, resource string, refuse func(method string) int) string {
+	t.Helper()
+	var base string
+	server := mcpServer(t, func(_ *http.Request, method string) int { return refuse(method) })
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/.well-known/oauth-protected-resource"):
+			fmt.Fprintf(w, `{"resource":%q,"authorization_servers":[%q]}`, base+resource, base)
+		case r.URL.Path == "/.well-known/oauth-authorization-server":
+			fmt.Fprintf(w, `{"issuer":%q,"authorization_endpoint":%q,"token_endpoint":%q,"registration_endpoint":%q,"response_types_supported":["code"],"code_challenge_methods_supported":["S256"]}`, base, base+"/a", base+"/t", base+"/r")
+		default:
+			w.Header().Del("Content-Type")
+			to, _ := url.Parse(server)
+			httputil.NewSingleHostReverseProxy(to).ServeHTTP(w, r)
+		}
+	}))
+	t.Cleanup(front.Close)
+	base = front.URL
+	return base
+}
+
+func TestAPublishedSignInDoesNotProveToolsNeedIt(t *testing.T) {
+	useStandIn(t)
+	target := withSignIn(t, "/mcp", func(method string) int {
+		if method == "server/discover" {
+			return http.StatusUnauthorized
+		}
+		return 0
+	}) + "/mcp"
+	r, said := judged(t, target, mcpclient.Options{})
+	if r.Verdict != claudecode.Unclear || !strings.Contains(said, "cannot tell") || !strings.Contains(said, "-32601") {
+		t.Errorf("a call was not refused, so mctop must not call the sign-in right: %s", said)
+	}
+}
+
+func TestARefusedToolCallProvesTheSignIn(t *testing.T) {
+	useStandIn(t)
+	target := withSignIn(t, "/mcp", func(method string) int {
+		if method == "server/discover" || method == "tools/call" {
+			return http.StatusUnauthorized
+		}
+		return 0
+	}) + "/mcp"
+	if r, said := judged(t, target, mcpclient.Options{}); r.Verdict != claudecode.NeedsSignIn {
+		t.Errorf("got %s", said)
+	}
+}
+
+func TestAForbiddenToolNameProvesNoSignIn(t *testing.T) {
+	useStandIn(t)
+	target := mcpServer(t, func(_ *http.Request, method string) int {
+		switch method {
+		case "server/discover":
+			return http.StatusUnauthorized
+		case "tools/call":
+			return http.StatusForbidden
+		}
+		return 0
+	})
+	if _, said := judged(t, target, mcpclient.Options{}); strings.Contains(said, "refuses a tool call without one") {
+		t.Errorf("403 is how a gateway refuses an unknown tool: %s", said)
+	}
+}
+
+func TestASignInMessageHidesURLKeys(t *testing.T) {
+	useStandIn(t)
+	target := withSignIn(t, "/old", func(string) int { return http.StatusUnauthorized }) + "/mcp?key=hidden"
+	if _, said := judged(t, target, mcpclient.Options{}); !strings.Contains(said, "/old") || strings.Contains(said, "hidden") {
+		t.Errorf("got %s", said)
+	}
+}
+
+func TestAControlRunThatFailsAnotherWayProvesNothing(t *testing.T) {
+	useStandIn(t)
+	var asked atomic.Int32
+	target := mcpServer(t, func(r *http.Request, method string) int {
+		if !fromClaude(r) || method != "server/discover" {
+			return 0
+		}
+		if asked.Add(1) > 2 {
+			return http.StatusInternalServerError
+		}
+		return http.StatusUnauthorized
+	})
+	if _, said := judged(t, target, mcpclient.Options{}); strings.Contains(said, "with only this change, Claude Code connects") {
+		t.Errorf("the server changed during the check: %s", said)
 	}
 }

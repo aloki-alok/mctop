@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -37,7 +38,7 @@ type Seen struct {
 
 func (t Target) config() map[string]any {
 	if t.URL == "" {
-		return map[string]any{"command": t.Command[0], "args": t.Command[1:], "env": serverEnv(os.Environ())}
+		return asTheUserRunsIt(t.Command)
 	}
 	kind := "http"
 	if t.SSE {
@@ -111,17 +112,25 @@ func withoutLogin(env []string) []string {
 	return slices.DeleteFunc(slices.Clone(env), forClaudeCode)
 }
 
-func serverEnv(env []string) map[string]string {
-	keys := map[string]string{"ANTHROPIC_BASE_URL": "https://api.anthropic.com", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": ""}
-	if home, err := os.UserHomeDir(); err == nil {
-		keys["CLAUDE_CONFIG_DIR"] = filepath.Join(home, ".claude")
-	}
-	for _, e := range env {
+var setForClaudeCode = []string{"CLAUDE_CONFIG_DIR", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"}
+
+func asTheUserRunsIt(command []string) map[string]any {
+	keys := map[string]string{}
+	for _, e := range os.Environ() {
 		if name, value, ok := strings.Cut(e, "="); ok && forClaudeCode(e) {
 			keys[name] = value
 		}
 	}
-	return keys
+	var unset []string
+	for _, name := range setForClaudeCode {
+		if _, set := keys[name]; !set {
+			unset = append(unset, "-u", name)
+		}
+	}
+	if program, err := exec.LookPath("env"); err == nil && runtime.GOOS != "windows" && len(unset) > 0 {
+		command = slices.Concat([]string{program}, unset, command)
+	}
+	return map[string]any{"command": command[0], "args": command[1:], "env": keys}
 }
 
 func readInit(r *bufio.Reader) (Seen, bool) {

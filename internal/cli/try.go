@@ -41,7 +41,7 @@ func Try(args []string) int {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, tryTimeout)
 	defer cancel()
-	facts, err := gather(ctx, target, conn)
+	report, err := check(ctx, target, conn)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mctop:", err)
 		if errors.Is(err, claudecode.ErrMissing) {
@@ -49,7 +49,6 @@ func Try(args []string) int {
 		}
 		return 1
 	}
-	report := claudecode.Judge(facts)
 	if asJSON {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
@@ -83,6 +82,19 @@ func targetAndReport(rest []string, usage string) (target string, asJSON bool, e
 		return "", false, fmt.Errorf("%s", usage)
 	}
 	return strings.Join(words, " "), asJSON, nil
+}
+
+func check(ctx context.Context, target string, conn mcpclient.Options) (claudecode.Report, error) {
+	facts, err := gather(ctx, target, conn)
+	if err != nil {
+		return claudecode.Report{}, err
+	}
+	report := claudecode.Judge(facts)
+	for i, step := range report.Steps {
+		report.Steps[i].Message = withoutURLKeys(step.Message, target)
+		report.Steps[i].Fix = withoutURLKeys(step.Fix, target)
+	}
+	return report, nil
 }
 
 func gather(ctx context.Context, target string, conn mcpclient.Options) (claudecode.Facts, error) {
@@ -147,7 +159,7 @@ func refusesACall(ctx context.Context, target string, conn mcpclient.Options) bo
 	defer client.Close()
 	_, _ = client.Call(ctx, noSuchTool, nil)
 	return slices.ContainsFunc(recorder.Requests(), func(q claudecode.Request) bool {
-		return q.Method == "tools/call" && (q.Status == http.StatusUnauthorized || q.Status == http.StatusForbidden)
+		return q.Method == "tools/call" && q.Status == http.StatusUnauthorized
 	})
 }
 

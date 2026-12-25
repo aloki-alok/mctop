@@ -80,3 +80,25 @@ func TestConnectLeavesNoReaderBehind(t *testing.T) {
 		t.Errorf("%d goroutines became %d after 5 failed starts", before, after)
 	}
 }
+
+func TestCloseStopsReadingAChildThatOutlivesTheServer(t *testing.T) {
+	budget := discoverBudget
+	discoverBudget = 200 * time.Millisecond
+	t.Cleanup(func() { discoverBudget = budget })
+	server := filepath.Join(t.TempDir(), "server")
+	if err := os.WriteFile(server, []byte("#!/bin/sh\nsleep 8 >/dev/null &\nMCTOP_SILENT_SERVER=1 exec '"+os.Args[0]+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Connect(context.Background(), server, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Close(); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+	select {
+	case <-c.stderr.ended:
+	case <-time.After(2 * time.Second):
+		t.Error("a reader stays behind after Close")
+	}
+}
